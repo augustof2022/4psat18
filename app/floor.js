@@ -4,8 +4,8 @@
  * Edit a table's x/y here to move it. `id: null` = table with no number (shown grey).
  *
  * Updated 2026-12-10 from Renz's revised plan (Loyalty tables renumbered):
- *  - CCTG Division Chiefs ("CCTG DCs") = T32, above T22 (Renz said; sheet says 32 since 2026-12-10).
- *  - OPEN: the sheet has table 31 = "PROD TEAM"; it is not on the floor plan yet.
+ *  - CCTG Division Chiefs ("CCTG DCs") = T31, above T22 (Renz asked for 31 on the map, 2026-12-10).
+ *    T32 is not on the floor plan.
  *  - Two blank "Add-on" tables (left and right, back row) are for walk-ins not on the list.
  *  - T15 belongs to Gawad Puso (Renz said) though it sits in the lower block; see its `dir`.
  *  - The red line from T2 to T10 on the plan means nothing (Renz said).
@@ -23,7 +23,7 @@
     { id: '5', x: 300, y: 268, big: true, label: 'Regional Directors' },
     { id: '7', x: 168, y: 313, big: true, label: 'Program Coordinators' },
     { id: '8', x: 413, y: 320, big: true, label: 'Program Coordinators' },
-    { id: '32', x: 300, y: 375, big: true, label: 'CCTG Division Chiefs',
+    { id: '31', x: 300, y: 375, big: true, label: 'CCTG Division Chiefs',
       dir: 'Left of the red carpet · behind T5, just in front of the Loyalty Awardees area' },
     // Left Loyalty Awardee block
     { id: '21', x: 170, y: 434, big: true },
