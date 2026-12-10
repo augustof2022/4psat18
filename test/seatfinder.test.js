@@ -144,6 +144,9 @@ test('floor map: tables 1-31 are on the map once, with directions', () => {
   assert.ok(F.find('T14') && F.find('Table 14'));
   assert.strictEqual(F.find('99'), null);
   assert.strictEqual(F.find('32'), null); // not on the floor plan
+  assert.strictEqual(F.find('4').label, 'CCTG Division Chiefs');
+  assert.strictEqual(F.find('31').label, 'Regional Directors');
+  assert.strictEqual(F.tables.filter(t => t.addon).length, 1, 'one Add-on table (left block only)');
   assert.match(F.directions(F.find('15')), /Gawad Puso/);
   assert.match(F.directions(F.find('14')), /^Right of the red carpet · Gawad Puso Awardees area · back row/);
   assert.match(F.directions(F.find('6')), /^Left of the red carpet/);
