@@ -136,14 +136,14 @@ test('search: fast on a big list', () => {
   assert.ok(ms < 30, `took ${ms} ms`);
 });
 
-test('floor map: tables 1-30 and 32 are on the map once, with directions', () => {
+test('floor map: tables 1-31 are on the map once, with directions', () => {
   const F = require('../app/floor.js').SeatFloor;
   const ids = F.tables.filter(t => t.id).map(t => t.id);
-  for (const n of [...Array(30).keys()].map(i => i + 1).concat(32)) assert.ok(F.find(String(n)), 'missing table ' + n);
+  for (const n of [...Array(31).keys()].map(i => i + 1)) assert.ok(F.find(String(n)), 'missing table ' + n);
   assert.strictEqual(new Set(ids).size, ids.length, 'duplicate table number on the map');
   assert.ok(F.find('T14') && F.find('Table 14'));
   assert.strictEqual(F.find('99'), null);
-  assert.strictEqual(F.find('31'), null); // PROD TEAM: not on the floor plan yet
+  assert.strictEqual(F.find('32'), null); // not on the floor plan
   assert.match(F.directions(F.find('15')), /Gawad Puso/);
   assert.match(F.directions(F.find('14')), /^Right of the red carpet · Gawad Puso Awardees area · back row/);
   assert.match(F.directions(F.find('6')), /^Left of the red carpet/);
