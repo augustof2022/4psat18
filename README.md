@@ -25,6 +25,8 @@ Phone (PWA, GitHub Pages)  --GET ?key=PASSCODE-->  Apps Script doGet  --reads-->
 1. Open the Apps Script project. Pick `setup` and click **Run**. Allow read access to Sheets.
 2. Go to **Project Settings > Script properties** and add `PASSCODE` (6 or more characters).
    You can also add `END_DATE` (`YYYY-MM-DD`). After that day the feed returns nothing.
+   If you remove many rows on purpose and the app shows "The seat plan is being edited", add
+   `ALLOW_SHRINK` = `yes` to accept the smaller list. Delete it afterwards.
 3. Go to **Deploy > Manage deployments** and edit the "Seat Finder feed" deployment.
    Set **Execute as: Me** and **Who has access: Anyone**.
 
