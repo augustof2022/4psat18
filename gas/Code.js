@@ -106,12 +106,11 @@ function cacheGet_(cache, key) {
 function readGuests_(props) {
   var id = props.getProperty('SHEET_ID') || DEFAULT_SHEET_ID;
   var name = props.getProperty('SHEET_NAME') || DEFAULT_SHEET_NAME;
-  var sh = SpreadsheetApp.openById(id).getSheetByName(name);
-  if (!sh) throw new Error('Tab not found: ' + name);
-
-  var lastRow = sh.getLastRow();
-  var lastCol = Math.max(sh.getLastColumn(), COL.REGION);
-  var values = lastRow > 0 ? sh.getRange(1, 1, lastRow, lastCol).getDisplayValues() : [];
+  // Read through the Sheets API (advanced service) because it works with the
+  // read-only scope; SpreadsheetApp.openById needs full edit access to all sheets.
+  // FORMATTED_VALUE = what you see in the cell (same as getDisplayValues).
+  var resp = Sheets.Spreadsheets.Values.get(id, "'" + name.replace(/'/g, "''") + "'", { valueRenderOption: 'FORMATTED_VALUE' });
+  var values = (resp && resp.values) || [];
   var res = parseRows_(values);
   res.v = hash_(JSON.stringify(res.guests));
   res.updated = new Date().toISOString();
