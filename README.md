@@ -13,6 +13,9 @@ Phone (PWA, GitHub Pages)  --GET ?key=PASSCODE-->  Apps Script doGet  --reads-->
 ```
 
 ## How it behaves
+- Three tabs at the top: **Search** (find a guest), **Guest list** (everyone, in the same order as the sheet,
+  under its section headings; tap a name for the seat card, a table number for the map) and **Floor map**
+  (the whole room; tap a table to see who sits there). The app remembers the open tab until it is closed.
 - The passcode is typed once per phone. The guest list stays in memory only. It is never saved on the phone.
 - The list reloads every 30 s while the app is on screen, and again when the app comes back to the front.
 - "updated hh:mm" turns amber when the list is more than 2 minutes old.
