@@ -5,12 +5,13 @@
   var API = window.SEAT_API;
   var REFRESH_MS = 30000;      // poll while the app is on screen
   var STALE_MS = 120000;       // "updated" turns amber after 2 minutes without a good load
+  var FETCH_TIMEOUT_MS = 12000;
   var KEY_STORE = 'sf.passcode';
   var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var $ = function (id) { return document.getElementById(id); };
   var gate = $('gate'), gateForm = $('gateForm'), pass = $('pass'), passErr = $('passErr'), passShow = $('passShow');
-  var app = $('app'), q = $('q'), clearBtn = $('clearBtn'), results = $('results');
+  var app = $('app'), q = $('q'), clearBtn = $('clearBtn'), results = $('results'), sr = $('sr');
   var updatedEl = $('updated'), refreshBtn = $('refreshBtn'), installBtn = $('installBtn');
 
   var state = {
@@ -20,10 +21,13 @@
     lastOk: 0,
     error: '',           // network/server error on last refresh
     loading: false,
-    pinned: null,        // { n, t, s } chosen by tapping a chip or row; cleared when the query changes
+    pinned: null,        // { n, t, s, g } chosen by tapping a chip or row; cleared when the query changes
     shown: null,         // { n, t, s, g } guest on the card last render
+    shownQuery: '',      // query that produced the card
     listKey: '',         // region/table of the list last render (for stagger)
     changedAt: null,     // "Seat changed hh:mm" for the shown guest
+    lost: false,         // the guest on the card disappeared on refresh
+    paintedQ: null,
     tipClosed: false
   };
 
@@ -37,7 +41,17 @@
   function num(v) { var n = parseInt(v, 10); return isNaN(n) ? 9999 : n; }
   function bySeat(a, b) { return (num(a.t) - num(b.t)) || (num(a.s) - num(b.s)) || (a.id - b.id); }
   function sizeClass(v) { v = String(v || ''); return v.length > 6 ? ' long' : v.length > 3 ? ' mid' : ''; }
-  function sameGuest(a, b) { return a && b && a.n === b.n && a.g === b.g; }
+  function keyOf(g) { return g ? { n: g.n, t: g.t, s: g.s, g: g.g } : null; }
+
+  // Find a guest again after a refresh: exact row first, then same name + section, then same name.
+  function findAgain(k) {
+    if (!k || !state.data) return null;
+    var gs = state.data.guests;
+    var by = function (f) { for (var i = 0; i < gs.length; i++) if (f(gs[i])) return gs[i]; return null; };
+    return by(function (g) { return g.n === k.n && g.t === k.t && g.s === k.s; }) ||
+      by(function (g) { return g.n === k.n && g.g === k.g; }) ||
+      by(function (g) { return g.n === k.n; });
+  }
 
   // "ROSA LUZ - with TERESA LUZ" -> main "ROSA LUZ", extra "with TERESA LUZ"
   function splitName(n) {
@@ -49,9 +63,14 @@
   function load(manual) {
     if (!API || state.loading) return Promise.resolve();
     state.loading = true;
-    if (manual || !state.data) refreshBtn.classList.add('spin');
+    if (manual || !state.data) {
+      refreshBtn.classList.add('spin');
+      if (reduceMotion) updatedEl.textContent = 'Updating…';
+    }
     var url = API + (API.indexOf('?') < 0 ? '?' : '&') + 'key=' + encodeURIComponent(state.key) + '&t=' + Date.now();
-    return fetch(url, { cache: 'no-store', redirect: 'follow' })
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, FETCH_TIMEOUT_MS) : null;
+    return fetch(url, { cache: 'no-store', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (res) {
         if (!res.ok) {
@@ -62,21 +81,24 @@
         }
         localStorage.setItem(KEY_STORE, state.key);
         state.lastOk = Date.now();
+        var hadError = !!state.error;
         state.error = '';
-        var changed = !state.data || state.data.v !== res.v || state.data.warning !== res.warning;
+        var changed = !state.data || state.data.v !== res.v || state.data.warning !== (res.warning || '');
         if (changed) {
           state.data = { v: res.v, updated: res.updated, guests: res.guests || [], warning: res.warning || '' };
           state.index = SeatSearch.buildIndex(state.data.guests);
           render({ refresh: true });
-        } else if (results.querySelector('.banner:not(.warn)')) {
+        } else if (hadError) {
           render({ refresh: true });
         }
       })
       .catch(function (err) {
-        state.error = (navigator.onLine === false) ? 'offline' : String(err.message || err);
+        state.error = (navigator.onLine === false) ? 'offline' :
+          (err && err.name === 'AbortError') ? 'The list took too long to load.' : String((err && err.message) || err);
         render({ refresh: true });
       })
       .then(function () {
+        if (timer) clearTimeout(timer);
         state.loading = false;
         refreshBtn.classList.remove('spin');
         paintUpdated();
@@ -85,7 +107,7 @@
 
   function lockOut(msg) {
     localStorage.removeItem(KEY_STORE);
-    state.key = ''; state.data = null; state.index = null;
+    state.key = ''; state.data = null; state.index = null; state.shown = null; state.pinned = null;
     showGate(msg);
   }
 
@@ -102,8 +124,11 @@
     var query = q.value.trim();
     var letters = query.replace(/[^\p{L}\p{N}]/gu, '');
 
-    if (state.data && state.data.warning) {
+    var w = state.data && state.data.warning;
+    if (w === 'sheet_changed') {
       html += '<div class="banner warn" role="status"><i class="dot"></i><span>The seat plan is being edited. Confirm seats at the desk.</span></div>';
+    } else if (w === 'read_failed') {
+      html += '<div class="banner warn" role="status"><i class="dot"></i><span>Can’t read the sheet right now. Showing the last good list.</span></div>';
     } else if (state.error && state.data) {
       html += '<div class="banner" role="status"><i class="dot"></i><span>' +
         (state.error === 'offline' ? 'Offline' : 'Can’t refresh') + ' · showing list from ' + hhmm(new Date(state.lastOk)) +
@@ -139,38 +164,48 @@
           '<p class="hint-sub">Any order works: “cruz juan”.</p>' +
           '<p class="hint-sub">' + guests.length.toLocaleString() + ' guests · ' + Object.keys(tables).length + ' tables</p></div>';
       }
-      state.shown = null; state.pinned = null;
+      state.shown = null; state.pinned = null; state.lost = false;
       return paint(html, null, '');
     }
 
     var hits = SeatSearch.search(state.index, query, 200);
-    if (!hits.length) {
+
+    // Which guest goes on the card?
+    // 1) one the user tapped; 2) on a silent refresh, the guest already on the card;
+    // 3) otherwise the top match.
+    var best = null, prev = state.shown;
+    if (state.pinned) {
+      best = findAgain(state.pinned);
+      if (!best) state.pinned = null;
+    }
+    if (!best && opts.refresh && prev && state.shownQuery === query) {
+      best = findAgain(prev);
+      state.lost = !best;
+    } else if (!opts.refresh) {
+      state.lost = false;
+    }
+    if (!best) best = hits[0] || null;
+
+    if (!best) {
       state.shown = null;
       html += '<div class="hint fade-in"><p class="hint-main">No guest matches “' + esc(query) + '”.</p>' +
         '<p class="hint-sub">Check the spelling, or try the last name only.</p></div>';
+      announce('No guest matches ' + query);
       return paint(html, null, '');
     }
 
-    // Best guest: the pinned one (if still on the list) or the top match.
-    var best = null;
-    if (state.pinned) {
-      best = guests.filter(function (g) { return g.n === state.pinned.n && g.g === state.pinned.g; })
-        .sort(function (a, b) { return (a.t === state.pinned.t ? -1 : 0) - (b.t === state.pinned.t ? -1 : 0); })[0] || null;
-      if (!best) state.pinned = null;
-    }
-    if (!best) best = hits[0];
-
     // Seat changed since this guest was last on the card?
-    var prev = state.shown;
+    var same = prev && prev.n === best.n && prev.g === best.g;
     var flash = { t: false, s: false };
-    if (opts.refresh && sameGuest(prev, best) && (prev.t !== best.t || prev.s !== best.s)) {
+    if (opts.refresh && same && (prev.t !== best.t || prev.s !== best.s)) {
       flash.t = prev.t !== best.t; flash.s = prev.s !== best.s;
       state.changedAt = hhmm(new Date());
-    } else if (!sameGuest(prev, best)) {
+    } else if (!same) {
       state.changedAt = null;
     }
-    var cardAnim = !prev ? 'enter' : (sameGuest(prev, best) ? '' : 'switch');
-    state.shown = { n: best.n, t: best.t, s: best.s, g: best.g };
+    var cardAnim = !prev ? 'enter' : (same ? '' : 'switch');
+    state.shown = keyOf(best);
+    state.shownQuery = query;
 
     var idx = state.index;
     var twins = guests.filter(function (g) { return g.id !== best.id && SeatSearch.samePerson(idx[g.id], idx[best.id]); });
@@ -186,6 +221,7 @@
       '</div>' +
       '<p class="card-region">' + esc(best.r || 'No region listed') + '</p>' +
       (best.d ? '<p class="card-desig">' + esc(best.d) + '</p>' : '') +
+      (state.lost ? '<p class="card-note"><b>!</b><span>The list changed and the guest you had open is no longer there. Check this is the right person.</span></p>' : '') +
       (best.x ? '<p class="card-note"><b>!</b><span>This seat may be wrong in the sheet. Confirm it at the desk.</span></p>' : '') +
       (twins.length ? '<p class="card-note"><b>' + (twins.length + 1) + '×</b><span>Also listed at ' + twins.map(function (t) {
         return 'Table ' + esc(t.t || '—') + ' · Seat ' + esc(t.s || '—');
@@ -199,8 +235,8 @@
       var shownChips = others.slice(0, 15);
       html += '<section class="others"><p class="label">Other matches (' + others.length + ')</p><div class="chips">' +
         shownChips.map(function (g) {
-          return '<button type="button" class="chip press" data-id="' + g.id + '">' + esc(splitName(g.n).main) +
-            '<small>T' + esc(g.t || '—') + '·S' + esc(g.s || '—') + '</small></button>';
+          return '<button type="button" class="chip press" data-id="' + g.id + '"><span class="chip-nm">' + esc(splitName(g.n).main) +
+            '</span><small>T' + esc(g.t || '—') + '·S' + esc(g.s || '—') + '</small></button>';
         }).join('') +
         (others.length > 15 ? '<span class="chip more">+' + (others.length - 15) + ' more · type more letters</span>' : '') +
         '</div></section>';
@@ -221,22 +257,42 @@
       html += '<div class="list-head"><p class="label">' + esc(head) + '</p>' +
         (list.length ? '<div class="list-cols" aria-hidden="true"><span>TABLE</span><span>SEAT</span><span>NAME</span></div>' : '') + '</div>';
       if (list.length) {
+        var tagSame = listKey.charAt(0) === 'r' && best.t;
         html += '<ul class="list">' + list.map(function (g) {
-          var same = best.t && g.t === best.t;
-          return '<li><button type="button" class="row press' + (same ? ' same' : '') + '" data-id="' + g.id + '">' +
+          var atTable = tagSame && g.t === best.t;
+          return '<li><button type="button" class="row press' + (atTable ? ' same' : '') + '" data-id="' + g.id + '">' +
             '<span class="t">' + esc(g.t || '—') + '</span><span class="s">' + esc(g.s || '—') + '</span>' +
-            '<span class="nm"><b>' + esc(splitName(g.n).main) + (same ? '<span class="tag">same table</span>' : '') + '</b>' +
+            '<span class="nm"><b>' + esc(splitName(g.n).main) + '</b>' +
+            (atTable ? '<span class="tag">same table</span>' : '') +
             (g.d ? '<small>' + esc(g.d) + '</small>' : '') + '</span></button></li>';
         }).join('') + '</ul>';
       } else {
         html += '<p class="hint-sub">No one else listed.</p>';
       }
     }
+    announce(nm.main + ', table ' + (best.t || 'not listed') + ', seat ' + (best.s || 'not listed'));
     paint(html, listKey, opts.refresh ? 'refresh' : '');
   }
 
+  var lastAnnounce = '';
+  function announce(text) {
+    if (text === lastAnnounce) return;
+    lastAnnounce = text;
+    sr.textContent = text;
+  }
+
   function paint(html, listKey, mode) {
+    // Keep the chip row where it was when the same query re-renders (tap, refresh).
+    var oc = results.querySelector('.chips');
+    var sl = oc ? oc.scrollLeft : 0;
+    var keepChips = oc && q.value === state.paintedQ;
+
     results.innerHTML = html;
+
+    var nc = results.querySelector('.chips');
+    if (nc && keepChips) { nc.style.animation = 'none'; nc.scrollLeft = sl; }
+    state.paintedQ = q.value;
+
     // Stagger the first 8 list rows only when the list itself changes (not on refresh).
     if (listKey && listKey !== state.listKey && mode !== 'refresh' && !reduceMotion) {
       var rows = results.querySelectorAll('.row');
@@ -249,6 +305,8 @@
       // Do not replay the card animation on a silent refresh.
       var card = results.querySelector('.card');
       if (card && !card.querySelector('.flash')) card.classList.remove('enter', 'switch');
+      var hint = results.querySelector('.fade-in');
+      if (hint) hint.classList.remove('fade-in');
     }
     state.listKey = listKey || '';
   }
@@ -261,7 +319,7 @@
   });
   q.addEventListener('focus', function () {
     // Tap the box after a search: the old name is selected, so typing replaces it.
-    if (q.value) setTimeout(function () { try { q.select(); } catch (e) {} }, 0);
+    if (q.value) setTimeout(function () { try { q.setSelectionRange(0, q.value.length); } catch (e) { try { q.select(); } catch (x) {} } }, 0);
   });
   q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); q.blur(); } });
   clearBtn.addEventListener('click', function () {
@@ -275,7 +333,7 @@
     if (el.dataset.act === 'tip') { state.tipClosed = true; try { sessionStorage.setItem('sf.tip', '1'); } catch (x) {} return render(); }
     var g = state.data && state.data.guests[+el.dataset.id];
     if (!g) return;
-    state.pinned = { n: g.n, t: g.t, s: g.s, g: g.g };
+    state.pinned = keyOf(g);
     render();
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   });

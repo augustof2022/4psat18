@@ -39,39 +39,67 @@ function doGet(e) {
     return json_({ ok: false, error: 'bad_passcode' });
   }
 
-  var endDate = props.getProperty('END_DATE');
-  if (endDate && new Date() > new Date(endDate + 'T23:59:59+08:00')) {
-    return json_({ ok: false, error: 'event_over' });
-  }
+  if (eventOver_(props.getProperty('END_DATE'))) return json_({ ok: false, error: 'event_over' });
 
   if (p.ping) return json_({ ok: true, ping: true });
 
   var cache = CacheService.getScriptCache();
-  var cached = cache.get('guests');
+  var cached = cacheGet_(cache, 'guests');
   if (cached) return text_(cached);
 
-  var last = cache.get('lastgood');
+  var last = cacheGet_(cache, 'lastgood');
   var res;
   try {
     res = readGuests_(props);
   } catch (err) {
+    console.error('Sheet read failed: ' + err);
     if (last) return text_(withWarning_(last, 'read_failed'));
     return json_({ ok: false, error: 'read_failed', detail: String((err && err.message) || err) });
   }
 
   // Safety net: if the list suddenly shrinks a lot (rows deleted, sheet being
   // reorganised), keep serving the last good list and tell the app.
-  if (last) {
+  // To accept a smaller list on purpose, set Script property ALLOW_SHRINK = yes.
+  var allowShrink = norm_(props.getProperty('ALLOW_SHRINK')) === 'yes';
+  if (last && !allowShrink) {
     var lastCount = JSON.parse(last).guests.length;
     if (res.guests.length < lastCount * 0.7) return text_(withWarning_(last, 'sheet_changed'));
   }
 
+  delete res.stats; // admin detail; not needed by phones
   var out = JSON.stringify(res);
-  try {
-    cache.put('guests', out, CACHE_SECONDS);
-    cache.put('lastgood', out, 21600); // 6 hours, the longest CacheService keeps an item
-  } catch (ignore) {}
+  cachePut_(cache, 'guests', out, CACHE_SECONDS);
+  cachePut_(cache, 'lastgood', out, 21600); // 6 hours, the longest CacheService keeps an item
   return text_(out);
+}
+
+/** True after END_DATE (YYYY-MM-DD, end of day Manila time). A badly written date is ignored and logged. */
+function eventOver_(endDate) {
+  if (!endDate) return false;
+  var m = /^\s*(\d{4}-\d{2}-\d{2})\s*$/.exec(endDate);
+  if (!m) { console.warn('END_DATE must be YYYY-MM-DD, got: ' + endDate); return false; }
+  return new Date() > new Date(m[1] + 'T23:59:59+08:00');
+}
+
+// CacheService keeps at most 100 KB per item, so the list is stored gzipped.
+function cachePut_(cache, key, text, seconds) {
+  try {
+    var packed = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(text, 'application/json')).getBytes());
+    if (packed.length > 100000) { console.warn('Cache skipped, list too big: ' + packed.length); return; }
+    cache.put(key, packed, seconds);
+  } catch (err) {
+    console.warn('Cache put failed for ' + key + ': ' + err);
+  }
+}
+function cacheGet_(cache, key) {
+  var packed = cache.get(key);
+  if (!packed) return null;
+  try {
+    return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(packed), 'application/x-gzip')).getDataAsString('UTF-8');
+  } catch (err) {
+    console.warn('Cache read failed for ' + key + ': ' + err);
+    return null;
+  }
 }
 
 /** Reads and cleans the guest rows. Returns { ok, v, updated, guests, stats }. */
@@ -126,10 +154,15 @@ function parseRows_(values) {
     var r = values[i];
     var b = cell(r, k.TABLE), c = cell(r, k.CHAIR), n = cell(r, k.NAME), d = cell(r, k.DESIG), f = cell(r, k.REGION);
 
-    if (b && /^\d+$/.test(b)) {
-      table = b;
+    if (b && /^\d+(\.0+)?$/.test(b)) {
+      table = String(parseInt(b, 10));
       seatsSeen = {};
-    } else if (b && !n && !c) {
+    } else if (b && (n || c)) {
+      // A table label that is not a plain number ("5A", "VIP", "Table 6"): use it as written,
+      // never the table above.
+      table = b.replace(/^table\s*(no\.?)?\s*/i, '') || b;
+      seatsSeen = {};
+    } else if (b) {
       // Section heading. A new section always starts a new table, so forget the old
       // table number: a row with no table is then flagged, never put at the table above.
       section = b; table = ''; seatsSeen = {};
@@ -137,6 +170,7 @@ function parseRows_(values) {
       continue;
     }
     if (!n) { if (c || d) stats.emptySeats++; continue; }
+    if (/^names?$/i.test(n)) continue; // a heading row the column finder did not catch
 
     // Unsure seat: no table number, or the chair number repeats inside one table
     // (a table-number row was probably deleted or moved).
@@ -176,16 +210,20 @@ var REGION_CODES = {
 function regionKey_(s) {
   var k = String(s || '').toUpperCase()
     .replace(/[‐-―]/g, '-')
+    .replace(/\bDSWD\b/g, ' ')
     .replace(/\bFIELD OFFICE\b/g, ' ')
     .replace(/\bREGION\b/g, ' ')
     .replace(/\bFO\b/g, ' ')
-    .replace(/\s*-\s*/g, '-')
     .replace(/[^A-Z0-9\- ]/g, ' ')
+    .replace(/\s*-\s*/g, '-')
     .replace(/\s+/g, ' ')
-    .trim();
-  k = k.replace(/^IV ?([AB])$/, 'IV-$1');
-  if (k === '4-A' || k === '4A') k = 'IV-A';
-  if (k === '4-B' || k === '4B') k = 'IV-B';
+    .trim()
+    .replace(/^[- ]+|[- ]+$/g, '');
+  k = k.replace(/^(IV|4) ?-?([AB])$/, 'IV-$2');
+  if (/^\d{1,2}$/.test(k)) {
+    var roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'][parseInt(k, 10)];
+    if (roman) k = roman;
+  }
   return k;
 }
 
@@ -223,6 +261,8 @@ function setup() {
   Logger.log('Guests: %s', res.guests.length);
   Logger.log('Stats: %s', JSON.stringify(res.stats));
   if (!props.getProperty('PASSCODE')) Logger.log('PASSCODE is not set yet. Add it in Project Settings > Script properties.');
+  var end = props.getProperty('END_DATE');
+  if (end && !/^\s*\d{4}-\d{2}-\d{2}\s*$/.test(end)) Logger.log('END_DATE must look like 2026-12-20. It is ignored now.');
 }
 
 if (typeof module !== 'undefined') {

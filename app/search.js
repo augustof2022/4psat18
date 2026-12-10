@@ -79,9 +79,10 @@
     return 0;
   }
 
+  // qw is sorted longest first, so "d dela cruz" lets "dela" claim its word before "d" does.
   function scoreEntry(e, qw, qcompact) {
     var used = {};
-    var total = 0;
+    var total = 0, matchedLong = 0;
     for (var i = 0; i < qw.length; i++) {
       var best = 0, bestJ = -1;
       for (var j = 0; j < e.w.length; j++) {
@@ -90,13 +91,17 @@
         if (s > best) { best = s; bestJ = j; }
       }
       if (!best) {
+        // A lone initial that is not in the sheet ("juan c cruz" vs "JUAN CRUZ") never drops a guest.
+        if (qw[i].length === 1) continue;
         // Words typed together or split differently: "delacruz", "dela cruz"
         if (qcompact.length >= 4 && e.compact.indexOf(qcompact) >= 0) return 2 * qw.length;
         return 0;
       }
       used[bestJ] = 1;
       total += best;
+      if (qw[i].length > 1) matchedLong++;
     }
+    if (!matchedLong) return 0;
     // Small boosts: typed a first or last name in full.
     for (var k = 0; k < qw.length; k++) {
       if (qw[k] === e.first || qw[k] === e.last) total += 0.75;
@@ -108,6 +113,7 @@
     var qw = queryWords(query);
     if (!qw.length) return [];
     var qcompact = qw.join('');
+    qw = qw.slice().sort(function (a, b) { return b.length - a.length; });
     var hits = [];
     for (var i = 0; i < index.length; i++) {
       var s = scoreEntry(index[i], qw, qcompact);
@@ -120,9 +126,21 @@
   }
 
   // Same person listed twice (e.g. an awardee also seated with their region).
+  function suffix(e) {
+    for (var i = 0; i < e.w.length; i++) if (/^(jr|sr)$/.test(e.w[i]) && i > 0) return e.w[i];
+    return '';
+  }
   function samePerson(a, b) {
     var A = a.core, B = b.core;
     if (A.length < 2 || B.length < 2) return false;
+    if (suffix(a) !== suffix(b)) return false; // "Juan Cruz Jr." is not "Juan Cruz"
+    // Different middle initials = different people ("Ana B. Cruz" vs "Ana D. Cruz").
+    // An initial still matches a full middle name ("Ana B. Cruz" vs "Ana Bello Cruz").
+    var ia = a.w.filter(function (x) { return x.length === 1; });
+    var ib = b.w.filter(function (x) { return x.length === 1; });
+    var startsB = function (i) { return b.w.some(function (x) { return x.charAt(0) === i; }); };
+    var startsA = function (i) { return a.w.some(function (x) { return x.charAt(0) === i; }); };
+    if (ia.some(function (i) { return !startsB(i); }) || ib.some(function (i) { return !startsA(i); })) return false;
     var shared = 0;
     A.forEach(function (x) { if (B.indexOf(x) >= 0) shared++; });
     return shared >= 2 && shared === Math.min(A.length, B.length);

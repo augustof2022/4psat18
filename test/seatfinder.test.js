@@ -87,6 +87,45 @@ test('search: same person listed twice is detected', () => {
   assert.ok(!S.samePerson(idx[0], idx[1]));
 });
 
+test('review fixes: odd table labels, more region spellings', () => {
+  const { guests: g2 } = parseRows_([
+    ['', 'Tables', 'Chair No.', 'Name', 'Designation', 'REGION'],
+    ['', '5', '1', 'Ana Uno', '', 'FO I'],
+    ['', '5A', '3', 'Ben Dos', '', 'FO I'],
+    ['', '', '4', 'Cora Tres', '', 'FO I'],
+    ['', 'Table 6', '1', 'Dan Cuatro', '', 'FO I'],
+    ['', '7.0', '1', 'Eva Cinco', '', 'FO I'],
+    ['', '', '', 'Name', '', '']
+  ]);
+  assert.deepStrictEqual(g2.map(g => g.t), ['5', '5A', '5A', '6', '7']);
+  for (const [a, b] of [['FO-I', 'FO I'], ['FO - VII', 'FO VII'], ['Region-IV-A', 'FO IV-A'], ['Region 7', 'FO VII'],
+    ['Region 1', 'FO I'], ['DSWD FO VII', 'FO VII'], ['4-B', 'FO IV-B'], ['IV B', 'FO IV-B']]) {
+    assert.strictEqual(canonRegion_(a), b, a);
+  }
+});
+
+test('review fixes: word order with initials, missing initial, Jr. vs father', () => {
+  const people = [
+    { id: 0, n: 'DELA CRUZ DANILO', t: '1', s: '1', r: '', d: '', g: '' },
+    { id: 1, n: 'CRUZ CARLO', t: '1', s: '2', r: '', d: '', g: '' },
+    { id: 2, n: 'JUAN CRUZ', t: '1', s: '3', r: '', d: '', g: '' },
+    { id: 3, n: 'JUAN CRUZ JR.', t: '1', s: '4', r: '', d: '', g: '' }
+  ];
+  const pi = S.buildIndex(people);
+  const t = qq => (S.search(pi, qq)[0] || {}).n;
+  assert.strictEqual(t('d dela cruz'), 'DELA CRUZ DANILO');
+  assert.strictEqual(t('c cruz'), 'CRUZ CARLO');
+  assert.ok(S.search(pi, 'juan c cruz').some(g => g.n === 'JUAN CRUZ'));
+  assert.ok(!S.samePerson(pi[2], pi[3]));
+  const mi = S.buildIndex([
+    { id: 0, n: 'Ana B. Cruz', t: '1', s: '1' }, { id: 1, n: 'Ana D. Cruz', t: '2', s: '1' },
+    { id: 2, n: 'Ana Bello Cruz', t: '3', s: '1' }, { id: 3, n: 'ANA B. CRUZ', t: '4', s: '1' }]);
+  assert.ok(!S.samePerson(mi[0], mi[1]));
+  assert.ok(S.samePerson(mi[0], mi[2]));
+  assert.ok(S.samePerson(mi[0], mi[3]));
+  assert.deepStrictEqual(S.search(pi, 'x y'), []);
+});
+
 test('search: fast on a big list', () => {
   const big = [];
   for (let i = 0; i < 3000; i++) big.push({ id: i, n: `Name${i} Middle${i % 7}. Surname${i % 300}`, t: '1', s: '1', r: 'FO I', d: '', g: '' });

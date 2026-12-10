@@ -54,7 +54,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
 
 /* ---------- shell ---------- */
 .app{min-height:100dvh}
-.app.entering{animation:appIn 220ms var(--ease-out) 100ms both}
+.app.entering{animation:appIn 220ms var(--ease-out)}
 @keyframes appIn{from{opacity:0;transform:translateY(12px)}}
 .topbar{position:sticky;top:0;z-index:3;height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) var(--s1) 0 var(--s4);
   display:flex;align-items:center;justify-content:space-between;background:var(--blue);color:#fff}
@@ -64,7 +64,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
 .topbar-right{display:flex;align-items:center;gap:var(--s1)}
 .updated{font-size:.8125rem;color:var(--on-blue-2);white-space:nowrap;padding:2px 6px;border-radius:var(--r-pill)}
 .updated.stale{background:var(--amber-bg);color:var(--amber-text);font-weight:700}
-.install-btn{height:36px;padding:0 var(--s3);border-radius:var(--r-pill);background:rgba(255,255,255,.16);color:#fff;font-size:.875rem;font-weight:700}
+.install-btn{height:var(--tap);padding:0 var(--s3);border-radius:var(--r-pill);background:rgba(255,255,255,.16);color:#fff;font-size:.875rem;font-weight:700}
 .icon-btn.on-blue{color:#fff}
 .spin svg{animation:spin 700ms linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -82,7 +82,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
   border-radius:var(--r-sm);background:var(--ink);color:#fff;font-size:.875rem;line-height:1.25rem;animation:bannerIn 200ms var(--ease-out)}
 .banner .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--red)}
 .banner span{flex:1}
-.banner button{height:36px;padding:0 var(--s3);font-weight:700;text-decoration:underline}
+.banner button{height:var(--tap);padding:0 var(--s3);font-weight:700;text-decoration:underline}
 .banner.warn{background:var(--amber-bg);color:var(--amber-text)}
 .banner.warn .dot{background:var(--amber-text)}
 @keyframes bannerIn{from{opacity:0;transform:translateY(-8px)}}
@@ -102,7 +102,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
 .card.switch .card-body{animation:cardSwitch 120ms var(--ease-out)}
 @keyframes cardIn{from{opacity:0;transform:translateY(8px)}}
 @keyframes cardSwitch{from{opacity:.6;transform:translateY(4px)}}
-.card-section{margin:0 0 var(--s1);font:700 .75rem/1rem var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--on-blue-2)}
+.card-section{margin:0 0 var(--s1);font:700 .8125rem/1rem var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--on-blue-2)}
 .card-name{margin:0;font:700 1.375rem/1.75rem var(--font);overflow-wrap:anywhere}
 .card-with{margin:2px 0 0;font-size:.875rem;line-height:1.25rem;color:var(--on-blue-2)}
 .ts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:var(--s3) 0}
@@ -123,13 +123,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
 .others .label{padding:0 var(--s4)}
 .chips{display:flex;gap:var(--s2);overflow-x:auto;padding:0 var(--s4) var(--s1);scrollbar-width:none;animation:fadeIn 120ms var(--ease-out)}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;max-width:240px;height:var(--tap);padding:0 var(--s4);border-radius:var(--r-pill);background:var(--blue-tint);color:var(--blue);
-  font-size:.9375rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.chip small{font-size:.8125rem;font-weight:700;margin-left:6px}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:260px;height:var(--tap);padding:0 var(--s4);border-radius:var(--r-pill);
+  background:var(--blue-tint);color:var(--blue);font-size:.9375rem;white-space:nowrap;text-align:left}
+.chip-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip small{flex:none;font-size:.8125rem;font-weight:700}
 .chip.more{background:none;color:var(--muted);cursor:default;padding:0 var(--s2)}
 
 /* ---------- list ---------- */
-.list-head{position:sticky;top:calc(56px + 72px + env(safe-area-inset-top));z-index:1;margin:var(--s5) calc(-1 * var(--s4)) 0;padding:var(--s3) var(--s4) var(--s2);background:var(--bg)}
+.list-head{position:sticky;top:calc(129px + env(safe-area-inset-top));z-index:1;margin:var(--s5) calc(-1 * var(--s4)) 0;padding:var(--s3) var(--s4) var(--s2);background:var(--bg);box-shadow:0 1px 0 var(--line)}
 .list-head .label{margin:0}
 .list{list-style:none;margin:0;padding:0}
 .row{display:grid;grid-template-columns:44px 44px 1fr;align-items:start;width:100%;min-height:56px;padding:var(--s3) var(--s2) var(--s3) 0;
@@ -139,18 +140,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
 .row .nm{min-width:0}
 .row .nm b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .row .nm small{display:block;font-size:.875rem;line-height:1.25rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--r-pill);background:var(--blue);color:#fff;font-size:.6875rem;font-weight:700;vertical-align:2px}
-.list-cols{display:grid;grid-template-columns:44px 44px 1fr;font:700 .75rem/1rem var(--font);letter-spacing:.06em;color:var(--muted);margin-top:var(--s1)}
+.row .tag{display:inline-block;margin:2px 0 0;padding:0 6px;border-radius:var(--r-pill);background:var(--blue);color:#fff;font-size:.75rem;font-weight:700}
+.list-cols{display:grid;grid-template-columns:44px 44px 1fr;font:700 .8125rem/1rem var(--font);letter-spacing:.06em;color:var(--muted);margin-top:var(--s1)}
 .list-cols span:not(:last-child){text-align:center}
 .row.in{animation:rowIn 160ms var(--ease-out) both}
 @keyframes rowIn{from{opacity:0;transform:translateY(6px)}}
 
 /* iOS install tip */
 .tip{margin:0 0 var(--s3);padding:var(--s3);border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line);font-size:.875rem;line-height:1.25rem}
-.tip button{float:right;margin:-8px -8px 0 0;width:40px;height:40px}
+.tip button{float:right;margin:-12px -12px 0 0;width:var(--tap);height:var(--tap)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
   .fade-in,.chips,.card.enter{animation:fadeIn 100ms linear!important}
-  .sk{animation:none!important}
+  .sk,.spin svg{animation:none!important}
 }
