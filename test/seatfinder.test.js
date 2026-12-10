@@ -136,10 +136,10 @@ test('search: fast on a big list', () => {
   assert.ok(ms < 30, `took ${ms} ms`);
 });
 
-test('floor map: tables 1-31 are on the map once, with directions', () => {
+test('floor map: tables 1-32 are on the map once, with directions', () => {
   const F = require('../app/floor.js').SeatFloor;
   const ids = F.tables.filter(t => t.id).map(t => t.id);
-  for (let n = 1; n <= 31; n++) assert.ok(F.find(String(n)), 'missing table ' + n);
+  for (let n = 1; n <= 32; n++) assert.ok(F.find(String(n)), 'missing table ' + n);
   assert.strictEqual(new Set(ids).size, ids.length, 'duplicate table number on the map');
   assert.ok(F.find('T14') && F.find('Table 14'));
   assert.strictEqual(F.find('99'), null);

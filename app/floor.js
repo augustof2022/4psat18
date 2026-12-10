@@ -4,7 +4,7 @@
  * Edit a table's x/y here to move it. `id: null` = table with no confirmed number (shown grey, "?").
  *
  * OPEN (asked Renz 2026-12-10):
- *  - The "CCTG DCs" table has no number on the plan; the sheet calls table 31 "CCTG Division Chiefs".
+ *  - CCTG Division Chiefs = T32, the table above T22 (Renz said 2026-12-10). The sheet still says 31.
  *  - The plan shows "T29" twice; the 4th table of the left bottom row has no confirmed number.
  *  - The sheet puts T15 under Gawad Puso; the plan draws T15 in the right Loyalty block.
  */
@@ -21,7 +21,7 @@
     { id: '5', x: 300, y: 268, big: true, label: 'Regional Directors' },
     { id: '7', x: 168, y: 313, big: true, label: 'RPCs' },
     { id: '8', x: 413, y: 320, big: true, label: 'RPCs' },
-    { id: null, x: 300, y: 380, big: true, label: 'CCTG DCs' },
+    { id: '32', x: 300, y: 380, big: true, label: 'CCTG Division Chiefs' },
     // Left Loyalty Awardee block
     { id: '21', x: 168, y: 435, big: true },
     { id: '20', x: 420, y: 435, big: true },
