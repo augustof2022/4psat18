@@ -4,9 +4,9 @@
  * Edit a table's x/y here to move it. `id: null` = table with no number (shown grey).
  *
  * Updated 2026-12-10 from Renz's revised plan (Loyalty tables renumbered):
- *  - CCTG Division Chiefs ("CCTG DCs") = T31, above T22 (Renz asked for 31 on the map, 2026-12-10).
+ *  - T31 (above T22) = Regional Directors; T4 (front right) = CCTG Division Chiefs (Renz, 2026-12-10).
  *    T32 is not on the floor plan.
- *  - Two blank "Add-on" tables (left and right, back row) are for walk-ins not on the list.
+ *  - One blank "Add-on" table (left block, back row) is for walk-ins not on the list.
  *  - T15 belongs to Gawad Puso (Renz said) though it sits in the lower block; see its `dir`.
  *  - The red line from T2 to T10 on the plan means nothing (Renz said).
  */
@@ -23,7 +23,7 @@
     { id: '5', x: 300, y: 268, big: true, label: 'Regional Directors' },
     { id: '7', x: 168, y: 313, big: true, label: 'Program Coordinators' },
     { id: '8', x: 413, y: 320, big: true, label: 'Program Coordinators' },
-    { id: '31', x: 300, y: 375, big: true, label: 'CCTG Division Chiefs',
+    { id: '31', x: 300, y: 375, big: true, label: 'Regional Directors',
       dir: 'Left of the red carpet · behind T5, just in front of the Loyalty Awardees area' },
     // Left Loyalty Awardee block
     { id: '21', x: 170, y: 434, big: true },
@@ -40,7 +40,7 @@
     // Right of the red carpet, front
     { id: '2', x: 686, y: 203, big: true, label: 'CCTG' },
     { id: '3', x: 818, y: 230, big: true, label: 'Former Officials' },
-    { id: '4', x: 934, y: 205, big: true, label: 'Regional Directors' },
+    { id: '4', x: 934, y: 205, big: true, label: 'CCTG Division Chiefs' },
     // Gawad Puso Awardee block
     { id: '9', x: 660, y: 330 },
     { id: '10', x: 775, y: 345 },
@@ -55,8 +55,7 @@
     { id: '17', x: 881, y: 576 },
     { id: '18', x: 656, y: 686 },
     { id: '19', x: 753, y: 686 },
-    { id: '20', x: 837, y: 686 },
-    { id: null, x: 926, y: 680, addon: true, label: 'Add-on' }
+    { id: '20', x: 837, y: 686 }
   ];
 
   var AREAS = [
