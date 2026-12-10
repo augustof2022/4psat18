@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Seat Finder · 4Ps at 18</title>
+  <meta name="description" content="Find a guest's table and seat for 4Ps at 18.">
+  <meta name="theme-color" content="#2e3192">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Seat Finder">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- A. Passcode -->
+  <main id="gate" class="gate" hidden>
+    <div class="gate-top">
+      <img src="icons/icon.svg" alt="" width="72" height="72" class="gate-icon">
+      <p class="gate-event">4Ps at 18</p>
+      <h1 class="gate-title">Seat Finder</h1>
+    </div>
+    <form id="gateForm" class="gate-card" autocomplete="off" novalidate>
+      <label for="pass" class="label">Event passcode</label>
+      <div class="field-wrap">
+        <input id="pass" class="field" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="passErr">
+        <button type="button" id="passShow" class="icon-btn on-light" aria-label="Show passcode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg>
+        </button>
+      </div>
+      <p id="passErr" class="err" role="alert"></p>
+      <button type="submit" class="btn-primary">Open</button>
+    </form>
+  </main>
+
+  <!-- Search screen -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-event">4Ps at 18</span>
+        <span class="brand-title">Seat Finder</span>
+      </div>
+      <div class="topbar-right">
+        <button id="installBtn" class="install-btn" hidden>Install</button>
+        <span id="updated" class="updated" aria-live="off">updated –:–</span>
+        <button id="refreshBtn" class="icon-btn on-blue" aria-label="Refresh guest list">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="searchrow">
+      <div class="field-wrap">
+        <input id="q" class="field" type="search" placeholder="Search a name…" aria-label="Search a guest name"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button id="clearBtn" class="icon-btn on-light" aria-label="Clear search" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg>
+        </button>
+      </div>
+    </div>
+    <main id="results" class="results" aria-live="polite"></main>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+# 4Ps at 18 · Seat Finder
+
+A phone app (PWA) for event staff. Type a guest's name in any order and see their
+**table, seat and region**, plus where their colleagues from the same region sit.
+The guest list is read **live** from the event's Google Sheet.
+
+- **App:** https://augustof2022.github.io/4psat18/ (GitHub Pages, from `app/`)
+- **Data feed:** Google Apps Script web app (from `gas/`, pushed with clasp)
+
+```
+Phone (PWA, GitHub Pages)  --GET ?key=PASSCODE-->  Apps Script doGet  --reads-->  Google Sheet
+   search runs on the phone                         returns JSON, 15 s cache        (read-only)
+```
+
+## How it behaves
+- The passcode is typed once per phone. The guest list stays in memory only. It is never saved on the phone.
+- The list reloads every 30 s while the app is on screen, and again when the app comes back to the front.
+- "updated hh:mm" turns amber when the list is more than 2 minutes old.
+- If the sheet suddenly loses 30% or more of its guests (for example, rows being reorganized), the feed keeps
+  sending the last good list. The app then shows "The seat plan is being edited. Confirm seats at the desk."
+- A row with no table number, or a chair number repeated within a table, is flagged "Confirm it at the desk".
+- A person listed more than once is shown with every seat.
+
+## Setup (one time, sheet owner)
+1. Open the Apps Script project. Pick `setup` and click **Run**. Allow read access to Sheets.
+2. Go to **Project Settings > Script properties** and add `PASSCODE` (6 or more characters).
+   You can also add `END_DATE` (`YYYY-MM-DD`). After that day the feed returns nothing.
+3. Go to **Deploy > Manage deployments** and edit the "Seat Finder feed" deployment.
+   Set **Execute as: Me** and **Who has access: Anyone**.
+
+## Update the code
+```bash
+clasp push
+clasp deploy -i AKfycbw49nbMWctntpp1U5-CzUHdPad98URVva4irzMcN7lFvd9W8EZA4SbOmlOfNSbDZHdF -d "what changed"
+```
+Always deploy to the **same deployment ID**, so the app's address does not change.
+`clasp push` alone does not change the live feed.
+
+Changes in `app/` go live when pushed to `main` (GitHub Action). Phones pick them up the next time the app is opened online.
+
+## Develop
+- `node --test test/seatfinder.test.js` runs the parser and search tests. They use fake names only.
+- `python tools/dev_server.py` gives a local preview with fake data at http://localhost:8018 (passcode `test`).
+- `python tools/make_icons.py` redraws the PNG icons.
+- Design spec: [`docs/design-spec.md`](docs/design-spec.md).
+
+**Privacy:** this repo is public. Never commit guest names, screenshots with real names, or the passcode.

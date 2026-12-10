@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Seat Finder">
+  <rect width="512" height="512" fill="#2e3192"/>
+  <g fill="#ffffff">
+    <rect x="176" y="136" width="36" height="248" rx="14"/>
+    <rect x="176" y="276" width="160" height="36" rx="14"/>
+    <rect x="300" y="276" width="36" height="108" rx="12"/>
+  </g>
+  <rect x="156" y="404" width="200" height="10" rx="5" fill="#fef200"/>
+</svg>

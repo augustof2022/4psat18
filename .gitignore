@@ -1,0 +1,6 @@
+# Team memory and local tools never go in this public repo
+.claude/
+node_modules/
+*.log
+.clasprc.json
+test/local-*.json
