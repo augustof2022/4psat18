@@ -64,8 +64,30 @@
     <p id="sr" class="sr-only" aria-live="polite"></p>
   </div>
 
+  <!-- Table map -->
+  <div id="map" class="map" hidden>
+    <div class="map-backdrop" data-act="close-map"></div>
+    <section class="map-sheet" role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+      <header class="map-head">
+        <h2 id="mapTitle" class="map-title">Table</h2>
+        <button type="button" id="mapZoom" class="map-zoom press">Whole room</button>
+        <button type="button" id="mapClose" class="icon-btn on-light" aria-label="Close map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg>
+        </button>
+      </header>
+      <div class="map-cue" aria-hidden="true">&#9650; STAGE</div>
+      <div id="mapView" class="map-view"></div>
+      <footer class="map-foot">
+        <p id="mapDir" class="map-dir"></p>
+        <p id="mapWho" class="map-who"></p>
+        <p class="map-legend"><i class="lg lg-target"></i>this table <i class="lg lg-mate"></i>colleagues' tables <i class="lg lg-alt"></i>also listed <span class="map-facing">· facing the stage</span></p>
+      </footer>
+    </section>
+  </div>
+
   <script src="config.js"></script>
   <script src="search.js"></script>
+  <script src="floor.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

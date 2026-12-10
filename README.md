@@ -20,6 +20,7 @@ Phone (PWA, GitHub Pages)  --GET ?key=PASSCODE-->  Apps Script doGet  --reads-->
   sending the last good list. The app then shows "The seat plan is being edited. Confirm seats at the desk."
 - A row with no table number, or a chair number repeated within a table, is flagged "Confirm it at the desk".
 - A person listed more than once is shown with every seat.
+- Tap the Table box (or a table number in the colleague list) to open the table map: the table is lit up, colleagues' tables are tinted, and a direction line says where to walk. Table positions are in `app/floor.js` (from the event floor plan).
 
 ## Setup (one time, sheet owner)
 1. Open the Apps Script project. Pick `setup` and click **Run**. Allow read access to Sheets.

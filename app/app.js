@@ -216,7 +216,10 @@
       '<h2 class="card-name">' + esc(nm.main) + '</h2>' +
       (nm.extra ? '<p class="card-with">' + esc(nm.extra) + '</p>' : '') +
       '<div class="ts">' +
-        '<div class="ts-box' + (flash.t ? ' flash' : '') + '"><span class="ts-label">TABLE</span><span class="ts-val' + sizeClass(best.t) + '">' + esc(best.t || '—') + '</span></div>' +
+        (best.t && window.SeatFloor && SeatFloor.find(best.t)
+          ? '<button type="button" class="ts-box press' + (flash.t ? ' flash' : '') + '" data-act="map" data-table="' + esc(best.t) + '" aria-label="Table ' + esc(best.t) + ', show on map">' +
+            '<span class="ts-label">TABLE</span><span class="ts-val' + sizeClass(best.t) + '">' + esc(best.t) + '</span><span class="ts-map">Show on map ›</span></button>'
+          : '<div class="ts-box' + (flash.t ? ' flash' : '') + '"><span class="ts-label">TABLE</span><span class="ts-val' + sizeClass(best.t) + '">' + esc(best.t || '—') + '</span></div>') +
         '<div class="ts-box' + (flash.s ? ' flash' : '') + '"><span class="ts-label">SEAT</span><span class="ts-val' + sizeClass(best.s) + '">' + esc(best.s || '—') + '</span></div>' +
       '</div>' +
       '<p class="card-region">' + esc(best.r || 'No region listed') + '</p>' +
@@ -261,7 +264,9 @@
         html += '<ul class="list">' + list.map(function (g) {
           var atTable = tagSame && g.t === best.t;
           return '<li><button type="button" class="row press' + (atTable ? ' same' : '') + '" data-id="' + g.id + '">' +
-            '<span class="t">' + esc(g.t || '—') + '</span><span class="s">' + esc(g.s || '—') + '</span>' +
+            (g.t ? '<span class="t" role="button" tabindex="0" data-map="' + esc(g.t) + '" aria-label="Table ' + esc(g.t) + ', show on map">' + esc(g.t) + '</span>'
+                 : '<span class="t">—</span>') +
+            '<span class="s">' + esc(g.s || '—') + '</span>' +
             '<span class="nm"><b>' + esc(splitName(g.n).main) + '</b>' +
             (atTable ? '<span class="tag">same table</span>' : '') +
             (g.d ? '<small>' + esc(g.d) + '</small>' : '') + '</span></button></li>';
@@ -270,6 +275,12 @@
         html += '<p class="hint-sub">No one else listed.</p>';
       }
     }
+    // Remember who is on the card and where their colleagues sit, for the map.
+    state.mapGuest = nm.main;
+    state.mapMates = {};
+    list.forEach(function (g) { if (g.t && g.t !== best.t) state.mapMates[g.t] = true; });
+    state.mapAlt = {};
+    twins.forEach(function (g) { if (g.t && g.t !== best.t) state.mapAlt[g.t] = true; });
     announce(nm.main + ', table ' + (best.t || 'not listed') + ', seat ' + (best.s || 'not listed'));
     paint(html, listKey, opts.refresh ? 'refresh' : '');
   }
@@ -327,8 +338,15 @@
   });
 
   results.addEventListener('click', function (e) {
+    var mapEl = e.target.closest('[data-map]');
+    if (mapEl) {
+      e.stopPropagation();
+      var rowGuest = state.data && state.data.guests[+mapEl.closest('[data-id]').dataset.id];
+      return openMap(mapEl.dataset.map, rowGuest ? splitName(rowGuest.n).main : '');
+    }
     var el = e.target.closest('[data-id],[data-act]');
     if (!el) return;
+    if (el.dataset.act === 'map') return openMap(el.dataset.table, state.mapGuest);
     if (el.dataset.act === 'retry') return load(true);
     if (el.dataset.act === 'tip') { state.tipClosed = true; try { sessionStorage.setItem('sf.tip', '1'); } catch (x) {} return render(); }
     var g = state.data && state.data.guests[+el.dataset.id];
@@ -339,6 +357,88 @@
   });
 
   refreshBtn.addEventListener('click', function () { load(true); });
+
+  // ---------- table map ----------
+  var mapEl = $('map'), mapView = $('mapView'), mapTitle = $('mapTitle'), mapDir = $('mapDir'),
+      mapWho = $('mapWho'), mapZoom = $('mapZoom'), mapClose = $('mapClose');
+  var mapState = { open: false, table: '', zoomed: true, pushed: false };
+
+  function openMap(tableId, who) {
+    if (!window.SeatFloor) return;
+    var t = SeatFloor.find(tableId);
+    mapState.table = String(tableId);
+    mapState.home = t;
+    mapState.who = who || '';
+    mapState.zoomed = !!t;
+    mapTitle.textContent = 'Table ' + tableId;
+    mapDir.textContent = t ? SeatFloor.directions(t) : 'Table ' + tableId + ' is not on the map yet. Ask at the desk.';
+    mapWho.textContent = who ? 'For ' + who : '';
+    drawMap(t);
+    if (!mapState.open) {
+      mapState.open = true;
+      mapEl.hidden = false;
+      document.body.style.overflow = 'hidden';
+      try { history.pushState({ seatMap: 1 }, ''); mapState.pushed = true; } catch (x) { mapState.pushed = false; }
+      mapClose.focus({ preventScroll: true });
+    }
+    centerOnTarget(t);
+  }
+
+  function drawMap(t) {
+    mapView.innerHTML = SeatFloor.svg(t, state.mapMates || {}, mapState.home, state.mapAlt || {});
+    mapView.classList.toggle('zoomed', mapState.zoomed);
+    mapZoom.textContent = mapState.zoomed ? 'Whole room' : 'Zoom in';
+    mapZoom.hidden = !t;
+  }
+
+  function centerOnTarget(t) {
+    if (!t || !mapState.zoomed) { mapView.scrollTo(0, 0); return; }
+    requestAnimationFrame(function () {
+      var svgEl = mapView.querySelector('svg');
+      if (!svgEl) return;
+      var k = svgEl.clientWidth / SeatFloor.W;
+      mapView.scrollTo({
+        left: t.x * k - mapView.clientWidth / 2,
+        top: t.y * k - mapView.clientHeight / 2,
+        behavior: 'auto'
+      });
+    });
+  }
+
+  function closeMap(fromHistory) {
+    if (!mapState.open) return;
+    mapState.open = false;
+    mapEl.hidden = true;
+    document.body.style.overflow = '';
+    if (!fromHistory && mapState.pushed) { mapState.pushed = false; history.back(); }
+    mapState.pushed = false;
+  }
+
+  mapZoom.addEventListener('click', function () {
+    var t = SeatFloor.find(mapState.table);
+    mapState.zoomed = !mapState.zoomed;
+    drawMap(t);
+    centerOnTarget(t);
+  });
+  mapClose.addEventListener('click', function () { closeMap(false); });
+  mapEl.addEventListener('click', function (e) {
+    if (e.target.closest('[data-act="close-map"]')) return closeMap(false);
+    var g = e.target.closest('[data-table]');
+    if (g) { // tap another table on the map to look at it
+      var t = SeatFloor.find(g.getAttribute('data-table'));
+      var h = mapState.home;
+      mapState.table = t.id;
+      mapTitle.textContent = 'Table ' + t.id;
+      mapDir.textContent = SeatFloor.directions(t);
+      mapWho.textContent = !h ? '' : (t.id === h.id ? (mapState.who ? 'For ' + mapState.who : '')
+        : 'Guest is at Table ' + h.id + ' (tap it to go back)');
+      var keep = { l: mapView.scrollLeft, t: mapView.scrollTop };
+      drawMap(t);
+      mapView.scrollLeft = keep.l; mapView.scrollTop = keep.t;
+    }
+  });
+  window.addEventListener('popstate', function () { if (mapState.open) closeMap(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mapState.open) closeMap(false); });
 
   // Passcode
   passShow.addEventListener('click', function () {
