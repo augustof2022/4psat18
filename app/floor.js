@@ -1,12 +1,13 @@
 /*
  * Floor plan of the venue, redrawn from Renz's floor plan image (2026-12-10).
  * Coordinates are in the image's pixels (1015 x 803): x to the right, y down, stage at the top.
- * Edit a table's x/y here to move it. `id: null` = table with no confirmed number (shown grey, "?").
+ * Edit a table's x/y here to move it. `id: null` = table with no number (shown grey).
  *
- * OPEN (asked Renz 2026-12-10):
- *  - CCTG Division Chiefs = T32, the table above T22 (Renz said 2026-12-10). The sheet still says 31.
- *  - The plan shows "T29" twice; the 4th table of the left bottom row has no confirmed number.
- *  - The sheet puts T15 under Gawad Puso; the plan draws T15 in the right Loyalty block.
+ * Updated 2026-12-10 from Renz's revised plan (Loyalty tables renumbered):
+ *  - CCTG Division Chiefs ("CCTG DCs") = T31, above T22. Matches the sheet.
+ *  - Two blank "Add-on" tables (left and right, back row) are for walk-ins not on the list.
+ *  - T15 belongs to Gawad Puso (Renz said) though it sits in the lower block; see its `dir`.
+ *  - The red line from T2 to T10 on the plan means nothing (Renz said).
  */
 (function (root) {
   'use strict';
@@ -21,19 +22,20 @@
     { id: '5', x: 300, y: 268, big: true, label: 'Regional Directors' },
     { id: '7', x: 168, y: 313, big: true, label: 'RPCs' },
     { id: '8', x: 413, y: 320, big: true, label: 'RPCs' },
-    { id: '32', x: 300, y: 380, big: true, label: 'CCTG Division Chiefs' },
+    { id: '31', x: 300, y: 375, big: true, label: 'CCTG Division Chiefs',
+      dir: 'Left of the red carpet · behind T5, just in front of the Loyalty Awardees area' },
     // Left Loyalty Awardee block
-    { id: '21', x: 168, y: 435, big: true },
-    { id: '20', x: 420, y: 435, big: true },
-    { id: '22', x: 292, y: 485 },
-    { id: '23', x: 110, y: 515 },
-    { id: '24', x: 236, y: 537 },
-    { id: '25', x: 342, y: 540 },
-    { id: '26', x: 437, y: 543 },
-    { id: '27', x: 122, y: 632 },
-    { id: '28', x: 236, y: 635 },
-    { id: '29', x: 342, y: 632 },
-    { id: null, x: 440, y: 640, label: 'T29?' },
+    { id: '21', x: 170, y: 434, big: true },
+    { id: '23', x: 427, y: 434, big: true },
+    { id: '22', x: 291, y: 482 },
+    { id: '24', x: 143, y: 531 },
+    { id: '25', x: 237, y: 538 },
+    { id: '26', x: 347, y: 544 },
+    { id: '27', x: 447, y: 544 },
+    { id: null, x: 123, y: 630, addon: true, label: 'Add-on' },
+    { id: '28', x: 237, y: 634 },
+    { id: '29', x: 347, y: 630 },
+    { id: '30', x: 447, y: 638 },
     // Right of the red carpet, front
     { id: '2', x: 686, y: 203, big: true, label: 'CCTG' },
     { id: '3', x: 818, y: 230, big: true, label: 'Former Officials' },
@@ -45,19 +47,20 @@
     { id: '12', x: 655, y: 460 },
     { id: '13', x: 770, y: 462 },
     { id: '14', x: 882, y: 462 },
-    // Right Loyalty Awardee block
-    { id: '15', x: 655, y: 585 },
-    { id: '16', x: 775, y: 575 },
-    { id: '17', x: 884, y: 580 },
-    { id: '18', x: 655, y: 688 },
-    { id: '19', x: 752, y: 690 },
-    { id: '30', x: 840, y: 690 },
-    { id: '31', x: 927, y: 690 }
+    // Lower right block (Loyalty Awardees, except T15 = Gawad Puso)
+    { id: '15', x: 656, y: 578, label: 'Gawad Puso',
+      dir: 'Right of the red carpet · Gawad Puso Awardees · 3rd row, just behind T12 · next to the carpet' },
+    { id: '16', x: 779, y: 582 },
+    { id: '17', x: 881, y: 576 },
+    { id: '18', x: 656, y: 686 },
+    { id: '19', x: 753, y: 686 },
+    { id: '20', x: 837, y: 686 },
+    { id: null, x: 926, y: 680, addon: true, label: 'Add-on' }
   ];
 
   var AREAS = [
     { name: 'Gawad Puso Awardees', x: 620, y: 255, w: 350, h: 260, tone: 'blue' },
-    { name: 'Loyalty Awardees', x: 38, y: 402, w: 477, h: 288, tone: 'grey' },
+    { name: 'Loyalty Awardees', x: 38, y: 402, w: 477, h: 288, tone: 'grey', end: true },
     { name: 'Loyalty Awardees', x: 615, y: 520, w: 365, h: 235, tone: 'grey' }
   ];
 
@@ -81,6 +84,7 @@
 
   // Plain-words directions, as seen when facing the stage.
   function directions(t) {
+    if (t.dir) return t.dir;
     var left = t.x < CARPET.x1;
     var parts = [left ? 'Left of the red carpet' : 'Right of the red carpet'];
     var a = areaBox(t);
@@ -116,7 +120,7 @@
     // areas
     AREAS.forEach(function (a) {
       o.push('<rect x="' + a.x + '" y="' + a.y + '" width="' + a.w + '" height="' + a.h + '" rx="10" class="fl-area ' + a.tone + '"/>');
-      o.push('<text x="' + (a.x + 10) + '" y="' + (a.y + a.h - 10) + '" class="fl-area-lbl">' + a.name + '</text>');
+      o.push('<text x="' + (a.end ? a.x + a.w - 10 : a.x + 10) + '" y="' + (a.y + a.h - 10) + '" class="fl-area-lbl"' + (a.end ? ' text-anchor="end"' : '') + '>' + a.name + '</text>');
     });
     // carpet
     o.push('<rect x="' + CARPET.x1 + '" y="105" width="' + (CARPET.x2 - CARPET.x1) + '" height="' + (H - 105) + '" fill="#f6d6d8"/>');
@@ -141,7 +145,7 @@
       if (t.id) o.push('<circle cx="' + t.x + '" cy="' + t.y + '" r="' + (r + 10) + '" class="fl-hit"/>');
       if (target && t.id === target.id) o.push('<circle cx="' + t.x + '" cy="' + t.y + '" r="' + (r + 10) + '" class="fl-ring"/>');
       o.push('<circle cx="' + t.x + '" cy="' + t.y + '" r="' + r + '"/>');
-      o.push('<text x="' + t.x + '" y="' + (t.y + 8) + '">' + (t.id || '?') + '</text>');
+      o.push('<text x="' + t.x + '" y="' + (t.y + 8) + '">' + (t.id || (t.addon ? '+' : '?')) + '</text>');
       if (t.label && t.id) o.push('<text x="' + t.x + '" y="' + (t.y + r + 18) + '" class="fl-tlabel">' + t.label + '</text>');
       if (!t.id && t.label) o.push('<text x="' + t.x + '" y="' + (t.y + r + 18) + '" class="fl-tlabel">' + t.label + '</text>');
       o.push('</g>');
