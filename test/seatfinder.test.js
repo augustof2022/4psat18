@@ -36,7 +36,7 @@ test('parser: tables fill down, sections reset, regions merged', () => {
   assert.strictEqual(by('ATTY.').t, '1');
   assert.strictEqual(by('ATTY.').g, 'DSWD Execom');
   assert.strictEqual(by('Pedro').r, 'Caraga');
-  assert.strictEqual(by('Pedro').d, '');
+  assert.strictEqual(by('Pedro').d, 'Regional Director'); // region moved out, role from section
   assert.strictEqual(by('Ana').r, 'FO IV-B');
   assert.strictEqual(by('LIZA').r, 'FO IV-B');
   assert.strictEqual(by('Jose').t, '4');
@@ -166,4 +166,20 @@ test('chair order: a deleted table-number row flags the rest of that table', () 
   const g = parseRows_(rows).guests;
   const x = Object.fromEntries(g.map(r => [r.n.split(' ')[0], !!r.x]));
   assert.deepStrictEqual(x, { Ana: false, Ben: false, Cai: true, Dan: true, Eva: false, Fe: false, Gil: true });
+});
+
+test('blank position: role comes from the section heading (RDs, RPCs)', () => {
+  const { parseRows_ } = require('../gas/Code.js');
+  const rows = [['', 'Tables', 'Chair', 'Name', 'Designation', 'Region'],
+    ['', 'REGIONAL DIRECTORS'],
+    ['', '4', '1', 'Ana A. Uno', 'FO I', ''],
+    ['', 'REGIONAL PROGRAM COORDINATORS '],
+    ['', '6', '1', 'Ben B. Dos', 'NCR', ''],
+    ['', '', '2', 'Cai C. Tres', 'Focal Person', 'FO II'],   // own position is kept
+    ['', 'GAWAD PUSO AWARDEES'],
+    ['', '9', '1', 'Dan D. Cuatro', '', 'FO III']];          // other sections: left blank
+  const g = parseRows_(rows).guests;
+  assert.deepStrictEqual(g.map(x => [x.d, x.r]), [
+    ['Regional Director', 'FO I'], ['Regional Program Coordinator', 'NCR'],
+    ['Focal Person', 'FO II'], ['', 'FO III']]);
 });

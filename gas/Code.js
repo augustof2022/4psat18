@@ -195,6 +195,10 @@ function parseRows_(values) {
       d = '';
       stats.regionFromDesignation++;
     }
+    // No position written (Regional Directors and Coordinators have their region there):
+    // use the role from the section heading. Renz said 2026-12-10: tables 4-5 are all
+    // Regional Directors, tables 6-8 all Regional Program Coordinators.
+    if (!d) d = roleFromSection_(section);
     if (!region) stats.noRegion++;
     else if (!isCanon_(region)) unknownRegions[region] = true;
 
@@ -205,6 +209,15 @@ function parseRows_(values) {
   stats.guests = guests.length;
   stats.unknownRegions = Object.keys(unknownRegions);
   return { ok: true, guests: guests, stats: stats };
+}
+
+var SECTION_ROLES = {
+  'REGIONAL DIRECTORS': 'Regional Director',
+  'REGIONAL PROGRAM COORDINATORS': 'Regional Program Coordinator'
+};
+function roleFromSection_(section) {
+  var k = String(section || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  return SECTION_ROLES[k] || '';
 }
 
 // ---------- Region rules (Renz approved 2026-12-10: merge spellings, use Designation when Region is blank) ----------

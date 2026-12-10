@@ -18,11 +18,11 @@
 
   var TABLES = [
     // Left of the red carpet, front
-    { id: '6', x: 165, y: 210, big: true, label: 'RPCs' },
+    { id: '6', x: 165, y: 210, big: true, label: 'Program Coordinators' },
     { id: '1', x: 412, y: 210, big: true, label: 'SEC' },
     { id: '5', x: 300, y: 268, big: true, label: 'Regional Directors' },
-    { id: '7', x: 168, y: 313, big: true, label: 'RPCs' },
-    { id: '8', x: 413, y: 320, big: true, label: 'RPCs' },
+    { id: '7', x: 168, y: 313, big: true, label: 'Program Coordinators' },
+    { id: '8', x: 413, y: 320, big: true, label: 'Program Coordinators' },
     { id: '32', x: 300, y: 375, big: true, label: 'CCTG Division Chiefs',
       dir: 'Left of the red carpet · behind T5, just in front of the Loyalty Awardees area' },
     // Left Loyalty Awardee block
