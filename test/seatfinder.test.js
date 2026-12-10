@@ -136,15 +136,34 @@ test('search: fast on a big list', () => {
   assert.ok(ms < 30, `took ${ms} ms`);
 });
 
-test('floor map: tables 1-31 are on the map once, with directions', () => {
+test('floor map: tables 1-30 and 32 are on the map once, with directions', () => {
   const F = require('../app/floor.js').SeatFloor;
   const ids = F.tables.filter(t => t.id).map(t => t.id);
-  for (let n = 1; n <= 31; n++) assert.ok(F.find(String(n)), 'missing table ' + n);
+  for (const n of [...Array(30).keys()].map(i => i + 1).concat(32)) assert.ok(F.find(String(n)), 'missing table ' + n);
   assert.strictEqual(new Set(ids).size, ids.length, 'duplicate table number on the map');
   assert.ok(F.find('T14') && F.find('Table 14'));
   assert.strictEqual(F.find('99'), null);
-  assert.strictEqual(F.find('32'), null);
+  assert.strictEqual(F.find('31'), null); // PROD TEAM: not on the floor plan yet
   assert.match(F.directions(F.find('15')), /Gawad Puso/);
   assert.match(F.directions(F.find('14')), /^Right of the red carpet · Gawad Puso Awardees area · back row/);
   assert.match(F.directions(F.find('6')), /^Left of the red carpet/);
+});
+
+test('chair order: a deleted table-number row flags the rest of that table', () => {
+  const { parseRows_ } = require('../gas/Code.js');
+  const H = ['', 'Tables', 'Chair', 'Name', 'Designation', 'Region'];
+  const rows = [H,
+    ['', '5', '1', 'Ana A. Uno', 'PDO', 'NCR'],
+    ['', '', '2', '', '', ''],                       // empty seat still counts
+    ['', '', '3', 'Ben B. Dos', 'PDO', 'NCR'],
+    // table 6's first row ("6", chair 1) was deleted: chairs restart under table 5
+    ['', '', '2', 'Cai C. Tres', 'PDO', 'FO I'],      // goes down -> unsure
+    ['', '', '4', 'Dan D. Cuatro', 'PDO', 'FO I'],    // goes up again but still unsure
+    ['', '7', '1', 'Eva E. Cinco', 'PDO', 'FO II'],   // next table number -> fine again
+    ['', '', '3', 'Fe F. Seis', 'PDO', 'FO II'],      // skipped chair 2 is fine
+    ['', '', '2', 'Gil G. Siete', 'PDO', 'FO II'],    // goes down -> unsure
+  ];
+  const g = parseRows_(rows).guests;
+  const x = Object.fromEntries(g.map(r => [r.n.split(' ')[0], !!r.x]));
+  assert.deepStrictEqual(x, { Ana: false, Ben: false, Cai: true, Dan: true, Eva: false, Fe: false, Gil: true });
 });

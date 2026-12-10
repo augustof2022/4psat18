@@ -143,7 +143,10 @@ function parseRows_(values) {
   var table = '';
   var section = '';
   var seatsSeen = {};
+  var lastChair = 0;     // last numeric chair in this table (empty seats count too)
+  var broken = false;    // chair order broke in this table: every later row is unsure
   var unknownRegions = {};
+  function newTable() { seatsSeen = {}; lastChair = 0; broken = false; }
   var stats = { rows: values.length, headerRow: found.row + 1, guests: 0, sections: 0, emptySeats: 0,
                 unsure: 0, noRegion: 0, regionFromDesignation: 0, unknownRegions: [] };
 
@@ -155,26 +158,35 @@ function parseRows_(values) {
 
     if (b && /^\d+(\.0+)?$/.test(b)) {
       table = String(parseInt(b, 10));
-      seatsSeen = {};
+      newTable();
     } else if (b && (n || c)) {
       // A table label that is not a plain number ("5A", "VIP", "Table 6"): use it as written,
       // never the table above.
       table = b.replace(/^table\s*(no\.?)?\s*/i, '') || b;
-      seatsSeen = {};
+      newTable();
     } else if (b) {
       // Section heading. A new section always starts a new table, so forget the old
       // table number: a row with no table is then flagged, never put at the table above.
-      section = b; table = ''; seatsSeen = {};
+      section = b; table = ''; newTable();
       stats.sections++;
       continue;
     }
-    if (!n) { if (c || d) stats.emptySeats++; continue; }
     if (/^names?$/i.test(n)) continue; // a heading row the column finder did not catch
 
-    // Unsure seat: no table number, or the chair number repeats inside one table
-    // (a table-number row was probably deleted or moved).
-    var unsure = !table || !!(c && seatsSeen[c]);
-    if (c) seatsSeen[c] = true;
+    // Chair order check (Renz asked 2026-12-10). Inside one table, chairs must go up
+    // (1, 2, 3 ...). If a chair number repeats or goes down, a table-number row was
+    // probably deleted, moved or sorted away. Then this row AND every later row of the
+    // "table" are unsure, until the next table number. Empty seats count too.
+    if (c) {
+      var cn = /^\d+$/.test(c) ? parseInt(c, 10) : NaN;
+      if (seatsSeen[c] || (!isNaN(cn) && cn <= lastChair)) broken = true;
+      seatsSeen[c] = true;
+      if (!isNaN(cn)) lastChair = cn;
+    }
+    if (!n) { if (c || d) stats.emptySeats++; continue; }
+
+    // Unsure seat: no table number, or the chair order broke inside this table.
+    var unsure = !table || broken;
     if (unsure) stats.unsure++;
 
     var region = canonRegion_(f);
