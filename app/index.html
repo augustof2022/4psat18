@@ -52,6 +52,14 @@
         </button>
       </div>
     </header>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button type="button" class="tab press" role="tab" id="tab-search" data-tab="search" aria-controls="viewSearch" aria-selected="true">Search</button>
+      <button type="button" class="tab press" role="tab" id="tab-list" data-tab="list" aria-controls="viewList" aria-selected="false" tabindex="-1">Guest list</button>
+      <button type="button" class="tab press" role="tab" id="tab-floor" data-tab="floor" aria-controls="viewFloor" aria-selected="false" tabindex="-1">Floor map</button>
+    </nav>
+
+    <!-- Search tab -->
+    <section id="viewSearch" class="view" role="tabpanel" aria-labelledby="tab-search">
     <div class="searchrow">
       <div class="field-wrap">
         <input id="q" class="field" type="search" placeholder="Search a name…" aria-label="Search a guest name"
@@ -62,6 +70,25 @@
       </div>
     </div>
     <main id="results" class="results"></main>
+    </section>
+
+    <!-- Guest list tab: every guest in sheet order, under the sheet's section headings -->
+    <section id="viewList" class="view" role="tabpanel" aria-labelledby="tab-list" hidden>
+      <div id="glist" class="glist"></div>
+    </section>
+
+    <!-- Floor map tab: the whole room; tap a table to see who sits there -->
+    <section id="viewFloor" class="view" role="tabpanel" aria-labelledby="tab-floor" hidden>
+      <div class="floor-tab">
+        <div class="floor-bar">
+          <p class="floor-hint">Tap a table to see who sits there. Pinch to zoom.</p>
+          <button type="button" id="floorZoom" class="map-zoom press">Zoom in</button>
+        </div>
+        <div class="map-cue" aria-hidden="true">&#9650; STAGE</div>
+        <div id="floorView" class="map-view inline"></div>
+        <div id="floorInfo" class="floor-info"></div>
+      </div>
+    </section>
     <p id="sr" class="sr-only" aria-live="polite"></p>
   </div>
 

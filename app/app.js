@@ -87,15 +87,15 @@
         if (changed) {
           state.data = { v: res.v, updated: res.updated, guests: res.guests || [], warning: res.warning || '' };
           state.index = SeatSearch.buildIndex(state.data.guests);
-          render({ refresh: true });
+          renderAll();
         } else if (hadError) {
-          render({ refresh: true });
+          renderAll();
         }
       })
       .catch(function (err) {
         state.error = (navigator.onLine === false) ? 'offline' :
           (err && err.name === 'AbortError') ? 'The list took too long to load.' : String((err && err.message) || err);
-        render({ refresh: true });
+        renderAll();
       })
       .then(function () {
         if (timer) clearTimeout(timer);
@@ -157,12 +157,9 @@
   updatedEl.addEventListener('click', function () { load(true); checkVersion(true); });
 
   // ---------- render ----------
-  function render(opts) {
-    opts = opts || {};
+  // Warnings about the guest list, shown on the Search and Guest list tabs.
+  function banners() {
     var html = '';
-    var query = q.value.trim();
-    var letters = query.replace(/[^\p{L}\p{N}]/gu, '');
-
     var w = state.data && state.data.warning;
     if (w === 'sheet_changed') {
       html += '<div class="banner warn" role="status"><i class="dot"></i><span>The seat plan is being edited. Confirm seats at the desk.</span></div>';
@@ -173,22 +170,31 @@
         (state.error === 'offline' ? 'Offline' : 'Can’t refresh') + ' · showing list from ' + hhmm(new Date(state.lastOk)) +
         '</span><button type="button" data-act="retry">Retry</button></div>';
     }
+    return html;
+  }
+
+  // No list yet: loading skeleton, or the error with a Retry button.
+  function noDataHtml() {
+    if (state.error) {
+      return '<div class="center-msg"><p class="hint-main">Can’t load the guest list. Check signal.</p>' +
+        '<p class="hint-sub">' + esc(state.error === 'offline' ? 'You are offline.' : state.error) + '</p>' +
+        '<button type="button" class="btn-primary" data-act="retry">Retry</button></div>';
+    }
+    return '<div class="sk sk-card"></div><div class="sk sk-row"></div><div class="sk sk-row" style="width:50%"></div>' +
+      '<p class="hint-sub" role="status">Loading guest list…</p>';
+  }
+
+  function render(opts) {
+    opts = opts || {};
+    var query = q.value.trim();
+    var letters = query.replace(/[^\p{L}\p{N}]/gu, '');
+    var html = banners();
     if (!state.tipClosed && isIOS() && !isStandalone()) {
       html += '<p class="tip"><button type="button" data-act="tip" aria-label="Close tip">✕</button>' +
         'To install: tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>';
     }
 
-    if (!state.data) {
-      if (state.error) {
-        html += '<div class="center-msg"><p class="hint-main">Can’t load the guest list. Check signal.</p>' +
-          '<p class="hint-sub">' + esc(state.error === 'offline' ? 'You are offline.' : state.error) + '</p>' +
-          '<button type="button" class="btn-primary" data-act="retry">Retry</button></div>';
-      } else {
-        html += '<div class="sk sk-card"></div><div class="sk sk-row"></div><div class="sk sk-row" style="width:50%"></div>' +
-          '<p class="hint-sub" role="status">Loading guest list…</p>';
-      }
-      return paint(html, null, '');
-    }
+    if (!state.data) return paint(html + noDataHtml(), null, '');
 
     var guests = state.data.guests;
     if (!guests.length) return paint(html + '<p class="hint-main">The guest list is empty.</p>', null, '');
@@ -381,11 +387,11 @@
     if (mapEl) {
       e.stopPropagation();
       var rowGuest = state.data && state.data.guests[+mapEl.closest('[data-id]').dataset.id];
-      return openMap(mapEl.dataset.map, rowGuest ? splitName(rowGuest.n).main : '');
+      return openMap(mapEl.dataset.map, rowGuest ? splitName(rowGuest.n).main : '', state.mapMates, state.mapAlt);
     }
     var el = e.target.closest('[data-id],[data-act]');
     if (!el) return;
-    if (el.dataset.act === 'map') return openMap(el.dataset.table, state.mapGuest);
+    if (el.dataset.act === 'map') return openMap(el.dataset.table, state.mapGuest, state.mapMates, state.mapAlt);
     if (el.dataset.act === 'retry') return load(true);
     if (el.dataset.act === 'tip') { state.tipClosed = true; try { sessionStorage.setItem('sf.tip', '1'); } catch (x) {} return render(); }
     var g = state.data && state.data.guests[+el.dataset.id];
@@ -397,19 +403,211 @@
 
   refreshBtn.addEventListener('click', function () { load(true); });
 
-  // ---------- table map ----------
+  // ---------- tabs: Search · Guest list · Floor map ----------
+  var TABS = ['search', 'list', 'floor'];
+  var tabBtns = document.querySelectorAll('.tab');
+  var views = { search: $('viewSearch'), list: $('viewList'), floor: $('viewFloor') };
+  var tab = 'search';
+  var tabScroll = {};
+  var dirty = { list: true, floor: true }; // redraw when the tab is next opened
+
+  function switchTab(name, first) {
+    if (TABS.indexOf(name) < 0) name = 'search';
+    if (!first) tabScroll[tab] = window.scrollY;
+    tab = name;
+    Array.prototype.forEach.call(tabBtns, function (b) {
+      var on = b.dataset.tab === name;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    TABS.forEach(function (k) { views[k].hidden = k !== name; });
+    if (name === 'list' && dirty.list) renderGuestList();
+    if (name === 'floor') { if (!floor.drawn) drawFloor(false); if (dirty.floor) renderFloorInfo(); }
+    window.scrollTo(0, tabScroll[name] || 0);
+    try { sessionStorage.setItem('sf.tab', name); } catch (x) {}
+  }
+  Array.prototype.forEach.call(tabBtns, function (b) {
+    b.addEventListener('click', function () { if (b.dataset.tab !== tab) switchTab(b.dataset.tab); });
+    b.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      var next = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length];
+      switchTab(next);
+      document.getElementById('tab-' + next).focus();
+    });
+  });
+
+  // New data: redraw the open tab now, the others when they are opened.
+  function renderAll() {
+    render({ refresh: true });
+    if (tab === 'list') renderGuestList(); else dirty.list = true;
+    if (tab === 'floor') renderFloorInfo(); else dirty.floor = true;
+  }
+
+  // Open a guest's card on the Search tab (from the Guest list or Floor map tabs).
+  function showGuest(g) {
+    q.value = splitName(g.n).main;
+    clearBtn.hidden = false;
+    state.pinned = keyOf(g);
+    state.shown = null;
+    tabScroll.search = 0;
+    switchTab('search');
+    render();
+  }
+
+  // A guest row for the Guest list and Floor map tabs.
+  // showTable: true/false = Guest list (table number only on a table's first row, as in the
+  // sheet); undefined = Floor map tab (no table column).
+  function guestRow(g, showTable) {
+    var tCell = '';
+    if (showTable !== undefined) {
+      tCell = !showTable ? '<span class="t"></span>' :
+        (g.t && window.SeatFloor && SeatFloor.find(g.t)
+          ? '<span class="t link" role="button" tabindex="0" data-map="' + esc(g.t) + '" aria-label="Table ' + esc(g.t) + ', show on map">' + esc(g.t) + '</span>'
+          : '<span class="t">' + esc(g.t || '—') + '</span>');
+    }
+    return '<li><button type="button" class="gl-row press' + (showTable ? ' first' : '') + (showTable === undefined ? ' no-t' : '') + '" data-id="' + g.id + '">' +
+      tCell + '<span class="s">' + esc(g.s || '—') + '</span>' +
+      '<span class="nm"><b>' + esc(g.n) + '</b>' +
+      (g.d ? '<small>' + esc(g.d) + '</small>' : '') +
+      (g.x ? '<em>Confirm seat at the desk</em>' : '') + '</span>' +
+      '<span class="r">' + esc(g.r || '') + '</span></button></li>';
+  }
+  function tableCount(gs) {
+    var t = {};
+    gs.forEach(function (g) { if (g.t) t[g.t] = (t[g.t] || 0) + 1; });
+    return t;
+  }
+
+  // ---------- Guest list tab ----------
+  var glist = $('glist');
+  function renderGuestList() {
+    dirty.list = false;
+    var html = banners();
+    if (!state.data) { glist.innerHTML = html + noDataHtml(); return; }
+    var gs = state.data.guests;
+    if (!gs.length) { glist.innerHTML = html + '<p class="hint-main">The guest list is empty.</p>'; return; }
+
+    var secCount = {};
+    gs.forEach(function (g) { secCount[g.g] = (secCount[g.g] || 0) + 1; });
+    html += '<p class="hint-sub gl-sum">' + gs.length.toLocaleString() + ' guests · ' + Object.keys(tableCount(gs)).length +
+      ' tables · same order as the sheet. Tap a name for the seat card, a table number for the map.</p>';
+
+    var out = [], sec = null, tbl = null, open = false;
+    gs.forEach(function (g, i) {
+      if (i === 0 || g.g !== sec) {
+        if (open) out.push('</ul>');
+        sec = g.g; tbl = null; open = true;
+        out.push('<div class="gl-head"><h3 class="gl-sec">' + esc(sec || 'Guests') + '</h3><span class="gl-n">' + secCount[sec] + '</span>' +
+          '<div class="gl-cols" aria-hidden="true"><span>TABLE</span><span>CHAIR</span><span>NAME</span><span>REGION</span></div></div><ul class="gl">');
+      }
+      var first = g.t !== tbl;
+      tbl = g.t;
+      out.push(guestRow(g, first));
+    });
+    if (open) out.push('</ul>');
+    glist.innerHTML = html + out.join('');
+  }
+  glist.addEventListener('click', function (e) {
+    var m = e.target.closest('[data-map]');
+    if (m) { e.stopPropagation(); return openMap(m.dataset.map, '', {}, {}); }
+    var el = e.target.closest('[data-id],[data-act]');
+    if (!el) return;
+    if (el.dataset.act === 'retry') return load(true);
+    var g = state.data && state.data.guests[+el.dataset.id];
+    if (g) showGuest(g);
+  });
+  glist.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-map]')) { e.preventDefault(); e.target.click(); }
+  });
+
+  // ---------- zoomable maps (table map sheet and Floor map tab) ----------
+  // Zoom: 1 = whole room fits the width; 2 = default close-up; pinch between 1 and 4.
+  var ZOOM_MIN = 1, ZOOM_DEFAULT = 2, ZOOM_MAX = 4;
+
+  function makeZoom(view, btn) {
+    var z = { scale: ZOOM_DEFAULT, zoomed: true };
+    z.paint = function () {
+      var svgEl = view.querySelector('svg');
+      if (svgEl) { svgEl.style.width = (z.scale * 100) + '%'; svgEl.style.maxWidth = 'none'; }
+      view.classList.toggle('zoomed', z.zoomed);
+      btn.textContent = z.zoomed ? 'Whole room' : 'Zoom in';
+    };
+    z.set = function (s, fx, fy) {
+      var svgEl = view.querySelector('svg');
+      if (!svgEl) return;
+      s = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, s));
+      var old = z.scale;
+      // keep the point under the fingers (fx, fy, relative to the map box) still
+      if (fx == null) { fx = view.clientWidth / 2; fy = view.clientHeight / 2; }
+      var px = view.scrollLeft + fx, py = view.scrollTop + fy;
+      var oldH = svgEl.getBoundingClientRect().height;
+      z.scale = s;
+      z.zoomed = s > 1.01;
+      z.paint();
+      var newH = svgEl.getBoundingClientRect().height;
+      view.scrollLeft = px * (s / old) - fx;
+      view.scrollTop = oldH ? py * (newH / oldH) - fy : 0;
+    };
+    z.center = function (t) {
+      if (!t || !z.zoomed) { view.scrollTo(0, 0); return; }
+      requestAnimationFrame(function () {
+        var svgEl = view.querySelector('svg');
+        if (!svgEl) return;
+        var k = svgEl.clientWidth / SeatFloor.W;
+        view.scrollTo({ left: t.x * k - view.clientWidth / 2, top: t.y * k - view.clientHeight / 2, behavior: 'auto' });
+      });
+    };
+    // Pinch with two fingers (phones), pinch on a trackpad or Ctrl + wheel (computers).
+    var pinch = null;
+    function touchDist(e) {
+      var a = e.touches[0], b = e.touches[1];
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    }
+    view.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) pinch = { d0: touchDist(e) || 1, s0: z.scale };
+    }, { passive: true });
+    view.addEventListener('touchmove', function (e) {
+      if (!pinch || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      var rect = view.getBoundingClientRect();
+      var fx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+      var fy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+      z.set(pinch.s0 * touchDist(e) / pinch.d0, fx, fy);
+    }, { passive: false });
+    view.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
+    view.addEventListener('touchcancel', function () { pinch = null; });
+    view.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return; // plain wheel = scroll
+      e.preventDefault();
+      var rect = view.getBoundingClientRect();
+      z.set(z.scale * Math.exp(-e.deltaY * 0.01), e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+    // iPhone Safari: stop the whole page from zooming during a pinch on the map
+    ['gesturestart', 'gesturechange'].forEach(function (ev) {
+      view.addEventListener(ev, function (e) { e.preventDefault(); });
+    });
+    return z;
+  }
+
+  // ---------- table map sheet ----------
   var mapEl = $('map'), mapView = $('mapView'), mapTitle = $('mapTitle'), mapDir = $('mapDir'),
       mapWho = $('mapWho'), mapZoom = $('mapZoom'), mapClose = $('mapClose');
-  var mapState = { open: false, table: '', zoomed: true, pushed: false };
+  var mz = makeZoom(mapView, mapZoom);
+  var mapState = { open: false, table: '', pushed: false, home: null, who: '', mates: {}, alt: {} };
 
-  function openMap(tableId, who) {
+  // mates / alt: tables to tint (colleagues' tables / "also listed at" tables).
+  function openMap(tableId, who, mates, alt) {
     if (!window.SeatFloor) return;
     var t = SeatFloor.find(tableId);
     mapState.table = String(tableId);
     mapState.home = t;
     mapState.who = who || '';
-    mapState.scale = t ? ZOOM_DEFAULT : ZOOM_MIN;
-    mapState.zoomed = !!t;
+    mapState.mates = mates || {};
+    mapState.alt = alt || {};
+    mz.scale = t ? ZOOM_DEFAULT : ZOOM_MIN;
+    mz.zoomed = !!t;
     mapTitle.textContent = 'Table ' + tableId;
     mapDir.textContent = t ? SeatFloor.directions(t) : 'Table ' + tableId + ' is not on the map yet. Ask at the desk.';
     mapWho.textContent = who ? 'For ' + who : '';
@@ -421,86 +619,13 @@
       try { history.pushState({ seatMap: 1 }, ''); mapState.pushed = true; } catch (x) { mapState.pushed = false; }
       mapClose.focus({ preventScroll: true });
     }
-    centerOnTarget(t);
-  }
-
-  // Zoom: 1 = whole room fits the width; 2 = default close-up; pinch between 1 and 4.
-  var ZOOM_MIN = 1, ZOOM_DEFAULT = 2, ZOOM_MAX = 4;
-  mapState.scale = ZOOM_DEFAULT;
-
-  function setScale(s, fx, fy) {
-    var svgEl = mapView.querySelector('svg');
-    if (!svgEl) return;
-    s = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, s));
-    var old = mapState.scale;
-    // keep the point under the fingers (fx, fy, relative to the map box) still
-    if (fx == null) { fx = mapView.clientWidth / 2; fy = mapView.clientHeight / 2; }
-    var px = mapView.scrollLeft + fx, py = mapView.scrollTop + fy;
-    var oldH = svgEl.getBoundingClientRect().height;
-    mapState.scale = s;
-    mapState.zoomed = s > 1.01;
-    mapView.classList.toggle('zoomed', mapState.zoomed);
-    svgEl.style.width = (s * 100) + '%';
-    svgEl.style.maxWidth = 'none';
-    var r = s / old;
-    var newH = svgEl.getBoundingClientRect().height;
-    mapView.scrollLeft = px * r - fx;
-    mapView.scrollTop = oldH ? py * (newH / oldH) - fy : 0;
-    mapZoom.textContent = mapState.zoomed ? 'Whole room' : 'Zoom in';
+    mz.center(t);
   }
 
   function drawMap(t) {
-    mapView.innerHTML = SeatFloor.svg(t, state.mapMates || {}, mapState.home, state.mapAlt || {});
-    var svgEl = mapView.querySelector('svg');
-    svgEl.style.width = (mapState.scale * 100) + '%';
-    svgEl.style.maxWidth = 'none';
-    mapView.classList.toggle('zoomed', mapState.zoomed);
-    mapZoom.textContent = mapState.zoomed ? 'Whole room' : 'Zoom in';
+    mapView.innerHTML = SeatFloor.svg(t, mapState.mates, mapState.home, mapState.alt);
+    mz.paint();
     mapZoom.hidden = !t;
-  }
-
-  // Pinch with two fingers (phones), pinch on a trackpad or Ctrl + wheel (computers).
-  var pinch = null;
-  function touchDist(e) {
-    var a = e.touches[0], b = e.touches[1];
-    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-  }
-  mapView.addEventListener('touchstart', function (e) {
-    if (e.touches.length === 2) pinch = { d0: touchDist(e) || 1, s0: mapState.scale };
-  }, { passive: true });
-  mapView.addEventListener('touchmove', function (e) {
-    if (!pinch || e.touches.length !== 2) return;
-    if (e.cancelable) e.preventDefault();
-    var rect = mapView.getBoundingClientRect();
-    var fx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-    var fy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
-    setScale(pinch.s0 * touchDist(e) / pinch.d0, fx, fy);
-  }, { passive: false });
-  mapView.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
-  mapView.addEventListener('touchcancel', function () { pinch = null; });
-  mapView.addEventListener('wheel', function (e) {
-    if (!e.ctrlKey) return; // plain wheel = scroll
-    e.preventDefault();
-    var rect = mapView.getBoundingClientRect();
-    setScale(mapState.scale * Math.exp(-e.deltaY * 0.01), e.clientX - rect.left, e.clientY - rect.top);
-  }, { passive: false });
-  // iPhone Safari: stop the whole page from zooming while the map is open
-  ['gesturestart', 'gesturechange'].forEach(function (ev) {
-    mapEl.addEventListener(ev, function (e) { e.preventDefault(); });
-  });
-
-  function centerOnTarget(t) {
-    if (!t || !mapState.zoomed) { mapView.scrollTo(0, 0); return; }
-    requestAnimationFrame(function () {
-      var svgEl = mapView.querySelector('svg');
-      if (!svgEl) return;
-      var k = svgEl.clientWidth / SeatFloor.W;
-      mapView.scrollTo({
-        left: t.x * k - mapView.clientWidth / 2,
-        top: t.y * k - mapView.clientHeight / 2,
-        behavior: 'auto'
-      });
-    });
   }
 
   function closeMap(fromHistory) {
@@ -514,10 +639,10 @@
 
   mapZoom.addEventListener('click', function () {
     var t = SeatFloor.find(mapState.table);
-    mapState.scale = mapState.zoomed ? ZOOM_MIN : ZOOM_DEFAULT;
-    mapState.zoomed = mapState.scale > 1.01;
+    mz.scale = mz.zoomed ? ZOOM_MIN : ZOOM_DEFAULT;
+    mz.zoomed = mz.scale > 1.01;
     drawMap(t);
-    centerOnTarget(t);
+    mz.center(t);
   });
   mapClose.addEventListener('click', function () { closeMap(false); });
   mapEl.addEventListener('click', function (e) {
@@ -538,6 +663,81 @@
   });
   window.addEventListener('popstate', function () { if (mapState.open) closeMap(true); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mapState.open) closeMap(false); });
+  // iPhone Safari: no page zoom while the map sheet is open
+  ['gesturestart', 'gesturechange'].forEach(function (ev) {
+    mapEl.addEventListener(ev, function (e) { e.preventDefault(); });
+  });
+
+  // ---------- Floor map tab ----------
+  var floorView = $('floorView'), floorInfo = $('floorInfo'), floorZoom = $('floorZoom');
+  var fz = makeZoom(floorView, floorZoom);
+  fz.scale = ZOOM_MIN; fz.zoomed = false;
+  var floor = { table: '', drawn: false };
+
+  function drawFloor(keepScroll) {
+    if (!window.SeatFloor) return;
+    var keep = { l: floorView.scrollLeft, t: floorView.scrollTop };
+    var t = floor.table ? SeatFloor.find(floor.table) : null;
+    floorView.innerHTML = SeatFloor.svg(t, {}, null, {});
+    fz.paint();
+    if (keepScroll) { floorView.scrollLeft = keep.l; floorView.scrollTop = keep.t; }
+    floor.drawn = true;
+  }
+
+  function renderFloorInfo() {
+    dirty.floor = false;
+    var gs = state.data ? state.data.guests : [];
+    var html = '';
+    var t = floor.table ? SeatFloor.find(floor.table) : null;
+    if (!t) {
+      html += '<p class="hint-main">Tap a table on the map to see who sits there.</p>';
+      if (state.data) {
+        var counts = tableCount(gs);
+        var off = Object.keys(counts).filter(function (id) { return !SeatFloor.find(id); })
+          .sort(function (a, b) { return num(a) - num(b) || (a < b ? -1 : 1); });
+        html += '<p class="hint-sub">' + gs.length.toLocaleString() + ' guests · ' + Object.keys(counts).length + ' tables</p>';
+        if (off.length) {
+          html += '<p class="hint-sub floor-off">In the guest list but not on the map: ' +
+            off.map(function (id) { return 'Table ' + esc(id) + ' (' + counts[id] + ')'; }).join(', ') + '. Ask at the desk.</p>';
+        }
+      } else if (state.error) {
+        html += '<p class="hint-sub">The guest list is not loaded yet.</p>';
+      }
+      floorInfo.innerHTML = html;
+      return;
+    }
+    var at = gs.filter(function (g) { return g.t === t.id; }).sort(bySeat);
+    html += '<div class="floor-head"><h2 class="floor-title">Table ' + esc(t.id) +
+      (t.label ? ' <span>· ' + esc(t.label) + '</span>' : '') + '</h2>' +
+      '<p class="map-dir">' + esc(SeatFloor.directions(t)) + '</p></div>';
+    if (!state.data) {
+      html += '<p class="hint-sub">' + (state.error ? 'The guest list is not loaded yet.' : 'Loading guest list…') + '</p>';
+    } else if (!at.length) {
+      html += '<p class="hint-sub">No guests listed at this table.</p>';
+    } else {
+      html += '<p class="label floor-count">' + at.length + (at.length === 1 ? ' guest' : ' guests') + ' · tap a name for the seat card</p>' +
+        '<div class="gl-cols no-t" aria-hidden="true"><span>CHAIR</span><span>NAME</span><span>REGION</span></div>' +
+        '<ul class="gl">' + at.map(function (g) { return guestRow(g); }).join('') + '</ul>';
+    }
+    floorInfo.innerHTML = html;
+  }
+
+  floorView.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-table]');
+    if (!g) return;
+    floor.table = g.getAttribute('data-table');
+    drawFloor(true);
+    renderFloorInfo();
+  });
+  floorZoom.addEventListener('click', function () {
+    fz.set(fz.zoomed ? ZOOM_MIN : ZOOM_DEFAULT);
+    if (fz.zoomed && floor.table) fz.center(SeatFloor.find(floor.table));
+  });
+  floorInfo.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-id]');
+    var g = el && state.data && state.data.guests[+el.dataset.id];
+    if (g) showGuest(g);
+  });
 
   // Passcode
   passShow.addEventListener('click', function () {
@@ -555,7 +755,7 @@
     // a wrong passcode sends the user back with a message.
     gate.classList.add('leaving');
     showApp(true);
-    q.focus();
+    if (tab === 'search') q.focus();
     load();
   });
 
@@ -598,6 +798,9 @@
   function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
   try { state.tipClosed = sessionStorage.getItem('sf.tip') === '1'; } catch (x) {}
+  var savedTab = 'search';
+  try { savedTab = sessionStorage.getItem('sf.tab') || 'search'; } catch (x) {}
+  switchTab(savedTab, true);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(function () {});
