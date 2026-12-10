@@ -1,11 +1,12 @@
-"""Draw the PNG app icons from the same shapes as app/icons/icon.svg (Pillow).
+"""Draw the PNG app icons to match app/icons/icon.svg (Pillow + Arial Bold).
 Run: python tools/make_icons.py
 """
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path(__file__).resolve().parent.parent / "app" / "icons"
-BLUE, WHITE, YELLOW = (46, 49, 146), (255, 255, 255), (254, 242, 0)
+FONT = "C:/Windows/Fonts/arialbd.ttf"
+BLUE, WHITE, SOFT, YELLOW = (46, 49, 146), (255, 255, 255), (207, 210, 236), (254, 242, 0)
 S = 4  # draw at 4x, then shrink for smooth edges
 
 
@@ -13,14 +14,10 @@ def draw(size):
     big = 512 * S
     im = Image.new("RGB", (big, big), BLUE)
     d = ImageDraw.Draw(im)
-
-    def rr(x, y, w, h, r, fill):
-        d.rounded_rectangle([x * S, y * S, (x + w) * S - 1, (y + h) * S - 1], radius=r * S, fill=fill)
-
-    rr(176, 136, 36, 248, 14, WHITE)
-    rr(176, 276, 160, 36, 14, WHITE)
-    rr(300, 276, 36, 108, 12, WHITE)
-    rr(156, 404, 200, 10, 5, YELLOW)
+    # Same baselines as the SVG (y = 196 and 352), text centered on x = 256.
+    d.text((256 * S, 196 * S), "4Ps", font=ImageFont.truetype(FONT, 64 * S), fill=SOFT, anchor="ms")
+    d.text((256 * S, 352 * S), "18", font=ImageFont.truetype(FONT, 176 * S), fill=WHITE, anchor="ms")
+    d.rounded_rectangle([176 * S, 384 * S, 336 * S - 1, 394 * S - 1], radius=5 * S, fill=YELLOW)
     return im.resize((size, size), Image.LANCZOS)
 
 

@@ -42,7 +42,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
 /* ---------- A. passcode ---------- */
 .gate{min-height:100dvh;display:flex;flex-direction:column;background:var(--blue)}
 .gate-top{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);padding:var(--s6) var(--s4);color:#fff;text-align:center}
-.gate-icon{border-radius:18px;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+
 .gate-event{margin:var(--s2) 0 0;font-size:.875rem;letter-spacing:.04em;color:var(--on-blue-2)}
 .gate-title{margin:0;font-size:1.75rem;line-height:2.25rem}
 .gate-card{background:var(--surface);border-radius:var(--r-lg) var(--r-lg) 0 0;padding:var(--s5) var(--s4) calc(var(--s6) + env(safe-area-inset-bottom));
