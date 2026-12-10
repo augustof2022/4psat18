@@ -65,7 +65,7 @@
     state.loading = true;
     if (manual || !state.data) {
       refreshBtn.classList.add('spin');
-      if (reduceMotion) updatedEl.textContent = 'Updating…';
+      if (reduceMotion) setStatus('', 'Updating…');
     }
     var url = API + (API.indexOf('?') < 0 ? '?' : '&') + 'key=' + encodeURIComponent(state.key) + '&t=' + Date.now();
     var ctrl = window.AbortController ? new AbortController() : null;
@@ -102,6 +102,7 @@
         state.loading = false;
         refreshBtn.classList.remove('spin');
         paintUpdated();
+        checkVersion();
       });
   }
 
@@ -111,11 +112,49 @@
     showGate(msg);
   }
 
-  function paintUpdated() {
-    if (!state.lastOk) { updatedEl.textContent = state.error ? 'not loaded' : 'updated –:–'; updatedEl.classList.toggle('stale', !!state.error); return; }
-    updatedEl.textContent = 'updated ' + hhmm(new Date(state.lastOk));
-    updatedEl.classList.toggle('stale', Date.now() - state.lastOk > STALE_MS);
+  // Guest list status pill: green "Live" when the sheet loaded in the last 2 minutes
+  // (it reloads every 30 s); amber when staff should refresh or confirm at the desk.
+  var updatedTxt = $('updatedTxt');
+  function setStatus(kind, text) {
+    updatedEl.classList.toggle('live', kind === 'live');
+    updatedEl.classList.toggle('stale', kind === 'stale');
+    updatedTxt.textContent = text;
   }
+  function paintUpdated() {
+    if (!state.lastOk) return setStatus(state.error ? 'stale' : '', state.error ? 'Not loaded · tap' : 'Connecting…');
+    var t = hhmm(new Date(state.lastOk));
+    if (state.error === 'offline') return setStatus('stale', 'Offline · ' + t);
+    if (state.error) return setStatus('stale', 'Refresh needed · ' + t);
+    if (Date.now() - state.lastOk > STALE_MS) return setStatus('stale', 'Refresh needed · ' + t);
+    if (state.data && state.data.warning) return setStatus('stale', 'Check desk · ' + t);
+    setStatus('live', 'Live · ' + t);
+  }
+
+  // ---------- app version ----------
+  // Each deploy stamps version.js (this copy) and version.json (the newest on the server).
+  // If they differ, a newer app is out: offer a one-tap update.
+  var MY_VER = (window.SEAT_VERSION && window.SEAT_VERSION.v) || 'dev';
+  var MY_BUILT = (window.SEAT_VERSION && window.SEAT_VERSION.built) || '';
+  Array.prototype.forEach.call(document.querySelectorAll('.js-ver'), function (el) {
+    el.textContent = el.closest('.gate-ver') ? 'App ' + MY_VER + (MY_BUILT ? ' · ' + MY_BUILT : '') : MY_VER;
+  });
+  var verCheckedAt = 0;
+  var updateBar = $('updateBar'), updateTxt = $('updateTxt');
+  function checkVersion(force) {
+    if (MY_VER === 'dev' || !window.fetch) return;
+    if (!force && Date.now() - verCheckedAt < 60000) return;
+    verCheckedAt = Date.now();
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.v || j.v === 'dev' || j.v === MY_VER) return;
+        updateTxt.textContent = 'New version ' + j.v + ' is ready';
+        updateBar.hidden = false;
+      })
+      .catch(function () {});
+  }
+  $('updateBtn').addEventListener('click', function () { location.reload(); });
+  updatedEl.addEventListener('click', function () { load(true); checkVersion(true); });
 
   // ---------- render ----------
   function render(opts) {
@@ -369,6 +408,7 @@
     mapState.table = String(tableId);
     mapState.home = t;
     mapState.who = who || '';
+    mapState.scale = t ? ZOOM_DEFAULT : ZOOM_MIN;
     mapState.zoomed = !!t;
     mapTitle.textContent = 'Table ' + tableId;
     mapDir.textContent = t ? SeatFloor.directions(t) : 'Table ' + tableId + ' is not on the map yet. Ask at the desk.';
@@ -384,12 +424,70 @@
     centerOnTarget(t);
   }
 
+  // Zoom: 1 = whole room fits the width; 2 = default close-up; pinch between 1 and 4.
+  var ZOOM_MIN = 1, ZOOM_DEFAULT = 2, ZOOM_MAX = 4;
+  mapState.scale = ZOOM_DEFAULT;
+
+  function setScale(s, fx, fy) {
+    var svgEl = mapView.querySelector('svg');
+    if (!svgEl) return;
+    s = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, s));
+    var old = mapState.scale;
+    // keep the point under the fingers (fx, fy, relative to the map box) still
+    if (fx == null) { fx = mapView.clientWidth / 2; fy = mapView.clientHeight / 2; }
+    var px = mapView.scrollLeft + fx, py = mapView.scrollTop + fy;
+    var oldH = svgEl.getBoundingClientRect().height;
+    mapState.scale = s;
+    mapState.zoomed = s > 1.01;
+    mapView.classList.toggle('zoomed', mapState.zoomed);
+    svgEl.style.width = (s * 100) + '%';
+    svgEl.style.maxWidth = 'none';
+    var r = s / old;
+    var newH = svgEl.getBoundingClientRect().height;
+    mapView.scrollLeft = px * r - fx;
+    mapView.scrollTop = oldH ? py * (newH / oldH) - fy : 0;
+    mapZoom.textContent = mapState.zoomed ? 'Whole room' : 'Zoom in';
+  }
+
   function drawMap(t) {
     mapView.innerHTML = SeatFloor.svg(t, state.mapMates || {}, mapState.home, state.mapAlt || {});
+    var svgEl = mapView.querySelector('svg');
+    svgEl.style.width = (mapState.scale * 100) + '%';
+    svgEl.style.maxWidth = 'none';
     mapView.classList.toggle('zoomed', mapState.zoomed);
     mapZoom.textContent = mapState.zoomed ? 'Whole room' : 'Zoom in';
     mapZoom.hidden = !t;
   }
+
+  // Pinch with two fingers (phones), pinch on a trackpad or Ctrl + wheel (computers).
+  var pinch = null;
+  function touchDist(e) {
+    var a = e.touches[0], b = e.touches[1];
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+  mapView.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 2) pinch = { d0: touchDist(e) || 1, s0: mapState.scale };
+  }, { passive: true });
+  mapView.addEventListener('touchmove', function (e) {
+    if (!pinch || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    var rect = mapView.getBoundingClientRect();
+    var fx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+    var fy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+    setScale(pinch.s0 * touchDist(e) / pinch.d0, fx, fy);
+  }, { passive: false });
+  mapView.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
+  mapView.addEventListener('touchcancel', function () { pinch = null; });
+  mapView.addEventListener('wheel', function (e) {
+    if (!e.ctrlKey) return; // plain wheel = scroll
+    e.preventDefault();
+    var rect = mapView.getBoundingClientRect();
+    setScale(mapState.scale * Math.exp(-e.deltaY * 0.01), e.clientX - rect.left, e.clientY - rect.top);
+  }, { passive: false });
+  // iPhone Safari: stop the whole page from zooming while the map is open
+  ['gesturestart', 'gesturechange'].forEach(function (ev) {
+    mapEl.addEventListener(ev, function (e) { e.preventDefault(); });
+  });
 
   function centerOnTarget(t) {
     if (!t || !mapState.zoomed) { mapView.scrollTo(0, 0); return; }
@@ -416,7 +514,8 @@
 
   mapZoom.addEventListener('click', function () {
     var t = SeatFloor.find(mapState.table);
-    mapState.zoomed = !mapState.zoomed;
+    mapState.scale = mapState.zoomed ? ZOOM_MIN : ZOOM_DEFAULT;
+    mapState.zoomed = mapState.scale > 1.01;
     drawMap(t);
     centerOnTarget(t);
   });

@@ -34,18 +34,19 @@
       <p id="passErr" class="err" role="alert"></p>
       <button type="submit" class="btn-primary">Open</button>
     </form>
+    <p class="gate-ver"><span class="js-ver">version dev</span></p>
   </main>
 
   <!-- Search screen -->
   <div id="app" class="app" hidden>
     <header class="topbar">
       <div class="brand">
-        <span class="brand-event">4Ps at 18</span>
+        <span class="brand-event">4Ps at 18 · <span class="js-ver">dev</span></span>
         <span class="brand-title">Seat Finder</span>
       </div>
       <div class="topbar-right">
         <button id="installBtn" class="install-btn" hidden>Install</button>
-        <span id="updated" class="updated" aria-live="off">updated –:–</span>
+        <button type="button" id="updated" class="updated" aria-live="off" aria-label="Guest list status. Tap to refresh."><i class="st-dot"></i><span id="updatedTxt">Connecting…</span></button>
         <button id="refreshBtn" class="icon-btn on-blue" aria-label="Refresh guest list">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
         </button>
@@ -62,6 +63,12 @@
     </div>
     <main id="results" class="results"></main>
     <p id="sr" class="sr-only" aria-live="polite"></p>
+  </div>
+
+  <!-- New app version toast -->
+  <div id="updateBar" class="update-bar" role="status" hidden>
+    <span id="updateTxt">New version ready</span>
+    <button type="button" id="updateBtn" class="update-btn press">Update</button>
   </div>
 
   <!-- Table map -->
@@ -85,6 +92,7 @@
     </section>
   </div>
 
+  <script src="version.js"></script>
   <script src="config.js"></script>
   <script src="search.js"></script>
   <script src="floor.js"></script>

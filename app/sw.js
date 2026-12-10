@@ -2,7 +2,7 @@
  * Network first (bypassing the browser's HTTP cache), so a fix pushed on event day
  * reaches phones on the next open. On weak signal it falls back to the saved copy after 4 s. */
 var CACHE = 'seatfinder-shell-v1';
-var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'search.js', 'floor.js', 'config.js', 'manifest.webmanifest',
+var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'search.js', 'floor.js', 'version.js', 'config.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 var NET_TIMEOUT_MS = 4000;
 

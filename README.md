@@ -20,6 +20,10 @@ Phone (PWA, GitHub Pages)  --GET ?key=PASSCODE-->  Apps Script doGet  --reads-->
   sending the last good list. The app then shows "The seat plan is being edited. Confirm seats at the desk."
 - A row with no table number, or a chair number repeated within a table, is flagged "Confirm it at the desk".
 - A person listed more than once is shown with every seat.
+- The top bar shows the app version (for example "v14") and the guest list status: green "Live · 12:05" when the
+  sheet loaded in the last 2 minutes; amber "Refresh needed", "Offline" or "Check desk" otherwise (tap it to reload).
+  When a newer app version is deployed, phones show "New version ... is ready" with an Update button.
+- On the table map, pinch with two fingers to zoom in or out (1x to 4x); "Whole room" / "Zoom in" toggles too.
 - Tap the Table box (or a table number in the colleague list) to open the table map: the table is lit up, colleagues' tables are tinted, and a direction line says where to walk. Table positions are in `app/floor.js` (from the event floor plan).
 
 ## Setup (one time, sheet owner)
