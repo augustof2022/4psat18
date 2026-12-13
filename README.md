@@ -1,5 +1,10 @@
 # 4Ps at 18 · Seat Finder
 
+> **Closed.** The public site now shows only a "no longer available" notice (from `closed/`).
+> Phones that installed the app have their saved copy removed the next time they open it online.
+> To reopen: in `.github/workflows/pages.yml` set the upload `path` back to `app` and restore the two
+> "Stamp" steps from git history.
+
 A phone app (PWA) for event staff. Type a guest's name in any order and see their
 **table, seat and region**, plus where their colleagues from the same region sit.
 The guest list is read **live** from the event's Google Sheet.

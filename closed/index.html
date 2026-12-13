@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Closed</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; background: #2e3192; color: #fff; text-align: center; }
+    p { margin: 0 24px; }
+  </style>
+</head>
+<body>
+  <p>This page is no longer available.</p>
+  <script>
+    // Phones that installed the old app: remove its service worker and saved files.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+    }
+    if (window.caches) { caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }); }
+    try { sessionStorage.clear(); localStorage.clear(); } catch (e) {}
+  </script>
+</body>
+</html>

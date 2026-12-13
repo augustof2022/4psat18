@@ -3,7 +3,7 @@ name: Deploy app to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/pages.yml"]
+    paths: ["app/**", "closed/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -33,18 +33,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Stamp service worker cache with the commit
-        run: sed -i "s/seatfinder-shell-v1/seatfinder-shell-${GITHUB_SHA::8}/" app/sw.js
-      - name: Stamp app version (shown in the app; phones compare it to spot updates)
-        run: |
-          V="v${{ github.run_number }}"
-          BUILT="$(TZ=Asia/Manila date '+%-d %b %H:%M')"
-          sed -i "s/v: 'dev', built: ''/v: '$V', built: '$BUILT'/" app/version.js
-          printf '{"v":"%s","built":"%s"}\n' "$V" "$BUILT" > app/version.json
-          cat app/version.js app/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: app
+          # The site is closed: publish only the "closed" notice. To reopen, set this back to app
+          # and restore the two "Stamp" steps from git history.
+          path: closed
       - id: deployment
         uses: actions/deploy-pages@v4
